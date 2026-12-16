@@ -35,3 +35,8 @@ All requests use the existing `Authorization: Bearer <existing token>` header.
 The embedded Worker dashboard now makes a read-only request to `GET /api/dashboard` after the parent has paired and authenticated. It displays the UTC-day Stage 2 usage total, configured daily limit, counts of saved app/web/place rules, and recent geofence transition alerts. It does not display precise location coordinates. If the Stage 2 migration/API is not available yet, the legacy usage report remains visible and the Stage 2 panel reports that it is unavailable.
 
 The embedded dashboard JavaScript has a dedicated syntax-check step in `.github/workflows/stage2-backend-tests.yml`. That new check has not yet been observed running on the latest commit.
+
+## Parent dashboard controls
+The embedded dashboard can save a daily screen-time limit (UTC), app package allow/block rules, and website-domain allow/block rules through the authenticated Stage 2 API. It lists saved rules and lets the parent remove them. These settings are server-side policy records only: the current Android APK does not enforce them, and the website rules are not applied by Android. Do not treat a saved rule as an active restriction.
+
+The dashboard intentionally does not return precise stored location coordinates to the parent page. Geofence alert summaries can be displayed, but the current Android APK does not collect or upload location, so no real-time geofence monitoring is active.
