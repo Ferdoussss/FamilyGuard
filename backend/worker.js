@@ -79,10 +79,10 @@ export default {
         const body = await readJson(request);
         if (typeof body.code !== "string" || !/^\d{12}$/.test(body.code)) return reply({ error: "Enter the 12-digit pairing code." }, 400);
         const codeHash = await hash(body.code);
-        const now = Math.floor(Date.now() / 1000);
+        const currentTime = Math.floor(Date.now() / 1000);
         const device = await env.DB.prepare(
           "SELECT device_id FROM devices WHERE pair_code_hash = ? AND pair_expires_at > ? AND parent_token_hash IS NULL"
-        ).bind(codeHash, now).first();
+        ).bind(codeHash, currentTime).first();
         if (!device) return reply({ error: "Code is invalid, expired, or already used." }, 404);
         const parentToken = randomToken();
         const claimed = await env.DB.prepare(
