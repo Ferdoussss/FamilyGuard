@@ -41,6 +41,15 @@ Excluded by design: stealth or hidden operation, private message or notification
 - Stage 2 backend stores screen-time rules, app/web rules, geofences, location snapshots, geofence transitions, alerts and usage snapshots.
 - Dashboard API does not return precise stored location coordinates.
 - Android UI has a visible privacy explanation, Usage Access settings action, pairing/sync status, manual controls and disconnect action.
+- First launch now requires a clear YES/NO setup decision. The app states that its launcher icon always remains visible. YES continues to the normal setup; NO declines setup and stops usage sharing. The decision is encrypted with an Android Keystore AES-GCM key and saved once for the installation; there is no in-app control to change it. This choice does not hide, rename or otherwise conceal the app.
+
+## First-run consent implementation (pending CI)
+
+- Added `SetupConsentStore.kt`, which encrypts the accepted/declined setup decision using AES-GCM and a dedicated Android Keystore key alias.
+- MainActivity checks the saved decision before building the normal app UI or scheduling sync.
+- The first-run dialog cannot be dismissed without choosing YES or NO. YES opens the existing visible app; NO shows a setup-declined screen and starts no pairing or usage sharing.
+- The launcher activity and normal launcher icon remain present for both choices. No alternate hidden launch mechanism or visibility toggle is implemented.
+- Automated build and runtime verification are pending for this change.
 
 ## Real-device validation reported by the owner
 
