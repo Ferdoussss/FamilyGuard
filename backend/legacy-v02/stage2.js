@@ -3,7 +3,7 @@
 const nowSec = () => Math.floor(Date.now() / 1000);
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
-  headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+  headers: { "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
 });
 const fail = (error, status = 400) => json({ error }, status);
@@ -71,7 +71,7 @@ export async function handleStage2(request, env, url = new URL(request.url)) {
   if (path === "/api/controls/screen-time") {
     const device = await parentOr401(request, env); if (device instanceof Response) return device;
     if (method === "GET") return json({ ok: true, limit: (await getPolicies(device.device_id, env)).screenTimeLimit });
-    if (method !== "PUT") return fail("Method not allowed.", 405);
+    if (method !== "POST") return fail("Method not allowed.", 405);
     let b; try { b = await bodyOf(request); } catch (e) { return fail(e.message); }
     if (!Number.isInteger(b.dailyLimitMinutes) || b.dailyLimitMinutes < 1 || b.dailyLimitMinutes > 1440) return fail("dailyLimitMinutes must be an integer from 1 to 1440.");
     const timezone = typeof b.timezone === "string" && b.timezone.length <= 64 ? b.timezone : "UTC", now = nowSec();
