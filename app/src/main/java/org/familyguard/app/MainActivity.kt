@@ -174,7 +174,7 @@ class MainActivity : Activity() {
             "1. The phone user opens FamilyGuard.\n2. They choose Usage Access in Android Settings.\n3. They tap Start pairing and share the temporary code with the parent.\n4. The parent enters the code on the dashboard.\n\nWhen paired, usage summaries sync over the internet about every 6 hours. Android may delay background work to save battery. The phone user can disconnect at any time."
         ))
         root.addView(space(12))
-        root.addView(label("FamilyGuard • Version 1.5.0", 12f, false))
+        root.addView(label("FamilyGuard • Version 1.6.0", 12f, false))
     }
 
     private fun startPairing() {
