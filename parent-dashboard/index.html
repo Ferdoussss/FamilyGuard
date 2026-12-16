@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5f7fb">
+<title>FamilyGuard — Parent Dashboard Prototype</title>
+<style>
+:root{font-family:system-ui,-apple-system,sans-serif;color:#172033;background:#f5f7fb}
+*{box-sizing:border-box}body{margin:0}.wrap{max-width:920px;margin:auto;padding:24px 16px 48px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:8px 0 24px}
+h1{font-size:28px;margin:0;color:#172554}h2{font-size:18px;margin:0 0 14px}
+small,.muted{color:#64748b}.pill{background:#fff7ed;color:#9a3412;padding:7px 11px;border-radius:20px;font-size:12px;font-weight:700}
+.card{background:white;border:1px solid #e2e8f0;border-radius:18px;padding:20px;margin:14px 0;box-shadow:0 6px 20px #0f172a08}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.metric{background:#f8fafc;border-radius:14px;padding:15px}.metric strong{display:block;font-size:25px;margin-top:6px}
+.bar{height:10px;background:#e2e8f0;border-radius:20px;overflow:hidden;margin:12px 0}.bar span{display:block;height:100%;width:62%;background:#2563eb}
+button{border:0;border-radius:12px;background:#1d4ed8;color:white;font-weight:700;padding:12px 16px;font-size:14px}
+.notice{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;padding:14px;border-radius:12px;line-height:1.5}
+.row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #f1f5f9}
+@media(max-width:560px){.grid{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div><h1>FamilyGuard</h1><small>Parent dashboard · prototype</small></div><span class="pill">DEMO DATA ONLY</span></header>
+<div class="notice"><b>Not connected to a child device.</b> The figures below are sample data to demonstrate the interface. Remote pairing and synchronization have not been implemented.</div>
+<section class="card">
+<h2>Child device</h2>
+<div class="row"><span>Device</span><b>Example Android phone</b></div>
+<div class="row"><span>Connection</span><b class="muted">Not paired</b></div>
+<div class="row"><span>Last report</span><b class="muted">No real report received</b></div>
+</section>
+<section class="card">
+<h2>Today's overview (sample)</h2>
+<div class="grid"><div class="metric"><small>Screen time</small><strong>2h 14m</strong></div><div class="metric"><small>Daily target</small><strong>3h 00m</strong></div></div>
+<div class="bar"><span></span></div><small>Sample progress only — not measured from a device.</small>
+</section>
+<section class="card">
+<h2>Sample app activity</h2>
+<div class="row"><span>Video app</span><b>48 min</b></div><div class="row"><span>Learning app</span><b>42 min</b></div><div class="row"><span>Browser</span><b>31 min</b></div><div class="row"><span>Other apps</span><b>13 min</b></div>
+</section>
+<section class="card">
+<h2>Next development steps</h2>
+<p class="muted">Secure device pairing, parent authentication, encrypted report upload, and remote synchronization will be added only after the free hosting and data-storage option is verified.</p>
+<button type="button" onclick="alert('This is a visual prototype. No remote controls are active.')">Test dashboard button</button>
+</section>
+<footer><small>FamilyGuard v1.0 · English · Prototype only</small></footer>
+</div>
+</body>
+</html>
