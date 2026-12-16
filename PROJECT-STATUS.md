@@ -34,13 +34,14 @@ Excluded by design: stealth or hidden operation, notification/message contents, 
 - Android does not currently request location permission or upload location. Geofence alert storage/API exists, but real device geofence monitoring is not active.
 - No push-notification delivery is implemented.
 - The app does not collect system notifications, message contents, contacts, call logs, or installed-app lists.
-- The app token is stored in app-private SharedPreferences; it is not currently encrypted with Android Keystore. This is a security-hardening item before broader distribution.
+- PR #8 proposes moving the device token from plaintext SharedPreferences to AES-GCM encryption using a non-exportable Android Keystore key. It also migrates the previous plaintext preference on first read. This is draft code and remains unmerged and unverified on a real device.
 - No Android phone is available for real-device testing; install, permission, sync timing, disconnect, and background behavior are unverified.
 
 ## Pull requests
 - PR #4 — Stage 2 backend and parent dashboard: https://github.com/Ferdoussss/FamilyGuard/pull/4 (open, not merged; latest checked as mergeable).
 - PR #6 — Android pairing and usage sync: https://github.com/Ferdoussss/FamilyGuard/pull/6 (draft; latest checked as not mergeable).
 - PR #7 — UTC usage-day and sync-state correction: https://github.com/Ferdoussss/FamilyGuard/pull/7 (draft; based on PR #6; latest checked as mergeable).
+- PR #8 — Android Keystore credential encryption: https://github.com/Ferdoussss/FamilyGuard/pull/8 (draft; based on PR #7; backend CI passed, Android build pending at the time of this update).
 - All remain unmerged. No PR merge, production migration, or Worker deployment has been performed.
 
 ## Verification evidence
@@ -65,7 +66,7 @@ Excluded by design: stealth or hidden operation, notification/message contents, 
 - No analytics or advertising were added.
 
 ## Pending steps
-1. Resolve PR ordering: PR #4 must be reviewed/merged before the Android integration PR can be reassessed; PR #6 is currently reported by GitHub as not mergeable, and PR #7 is based on PR #6.
+1. Resolve PR ordering: PR #4 must be reviewed/merged before the Android integration PR can be reassessed; PR #6 is currently reported by GitHub as not mergeable, and PR #7 is based on PR #6. PR #8 is based on PR #7.
 2. Confirm Cloudflare account plan and Afghanistan connectivity without adding a payment method or enabling billing.
 3. Create a non-production staging environment only if a genuinely free option is verified.
 4. Run the additive migration and integrated Worker in staging; test pairing, authorization, usage uploads, policy writes, dashboard and disconnect.
@@ -74,6 +75,7 @@ Excluded by design: stealth or hidden operation, notification/message contents, 
 7. Add optional location only with explicit user consent, visible controls and a clear stop-sharing option.
 8. Real-device testing is required before claiming the app is ready.
 9. Production migration/deployment and any public release require separate explicit approval.
+10. Validate PR #8 Android Keystore migration and encrypted-token lifecycle with CI and a physical device before merging.
 
 ## Build artifact
 GitHub Actions artifact `FamilyGuard-debug-apk` from run 49876090629 expires 2026-12-23. It is a debug/test APK, not a production-signed release.
