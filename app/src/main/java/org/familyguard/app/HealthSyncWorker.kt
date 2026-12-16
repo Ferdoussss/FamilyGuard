@@ -20,8 +20,6 @@ class HealthSyncWorker(context: Context, params: WorkerParameters) : Worker(cont
         val prefs = applicationContext.getSharedPreferences("familyguard_v15", Context.MODE_PRIVATE)
         val token = prefs.getString("device_token", null) ?: return Result.success()
         return try {
-            request("/api/controls/device", "GET", JSONObject(), token)
-            prefs.edit().putBoolean("paired", true).apply()
             val appOps = applicationContext.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
             val allowed = appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,
                 android.os.Process.myUid(), applicationContext.packageName) == AppOpsManager.MODE_ALLOWED
@@ -55,8 +53,12 @@ class HealthSyncWorker(context: Context, params: WorkerParameters) : Worker(cont
                 .put("totalMinutes", TimeUnit.MILLISECONDS.toMinutes(totalMs).coerceAtMost(1440))
                 .put("usage", usage).put("installedApps", JSONArray())
             request("/api/report", "POST", report, token)
-            request("/api/usage", "POST", JSONObject().put("snapshots", snapshots), token)
-            prefs.edit().putLong("last_sync", System.currentTimeMillis()).apply()
+            prefs.edit().putBoolean("paired", true).putLong("last_sync", System.currentTimeMillis()).apply()
+            try {
+                request("/api/usage", "POST", JSONObject().put("snapshots", snapshots), token)
+            } catch (e: Exception) {
+                if (e.message?.contains("(404)") != true) throw e
+            }
             Result.success()
         } catch (_: Exception) {
             if (runAttemptCount < 3) Result.retry() else Result.failure()
