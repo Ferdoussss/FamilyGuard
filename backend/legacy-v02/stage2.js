@@ -21,13 +21,13 @@ async function bodyOf(request) {
   try { return JSON.parse(raw || "{}"); } catch { throw new Error("Invalid JSON body."); }
 }
 function id() { return crypto.randomUUID(); }
-function validPackage(value) { return typeof value === "string" && /^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$/.test(value) && value.length <= 200; }
-function validDomain(value) {
+export function validPackage(value) { return typeof value === "string" && /^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$/.test(value) && value.length <= 200; }
+export function validDomain(value) {
   if (typeof value !== "string" || value.length > 253) return false;
   const d = value.toLowerCase().replace(/^https?:\/\//, "").replace(/\/$/, "");
   return /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(d);
 }
-function distanceMeters(aLat, aLon, bLat, bLon) {
+export function distanceMeters(aLat, aLon, bLat, bLon) {
   const r = Math.PI / 180, dLat = (bLat-aLat)*r, dLon = (bLon-aLon)*r;
   const x = Math.sin(dLat/2)**2 + Math.cos(aLat*r)*Math.cos(bLat*r)*Math.sin(dLon/2)**2;
   return 6371000 * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1-x));
