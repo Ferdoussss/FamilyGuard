@@ -2,7 +2,7 @@ name: Build FamilyGuard APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "integration/stage2-android-v1.5" ]
   workflow_dispatch:
 
 permissions:
