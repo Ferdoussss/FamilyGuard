@@ -136,7 +136,7 @@ class MainActivity : Activity() {
     private fun refresh() {
         val pendingCode = prefs.getString("pairing_code", null)
         if (!prefs.getBoolean("paired", false) && !pendingCode.isNullOrBlank()) {
-            details.text = "Pairing code: $pendingCode\\nEnter it on the parent dashboard. It expires in 10 minutes."
+            details.text = "Pairing code: $pendingCode\nEnter it on the parent dashboard. It expires in 10 minutes."
         }
         val allowed = hasUsageAccess()
         status.text = if (allowed) "Usage Access: granted" else "Usage Access: not granted"
