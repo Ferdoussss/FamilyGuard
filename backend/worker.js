@@ -55,7 +55,8 @@ export default {
         if (existing && existing.parent_token_hash) return reply({ error: "This device is already paired. Unpair it before starting again." }, 409);
 
         const random = crypto.getRandomValues(new Uint8Array(6));
-        const randomValue = random.reduce((value, byte) => (value << 8n) | BigInt(byte), 0n);\n        const code = String(randomValue % 1000000000000n).padStart(12, "0");
+        const randomValue = random.reduce((value, byte) => (value << 8n) | BigInt(byte), 0n);
+        const code = String(randomValue % 1000000000000n).padStart(12, "0");
         const codeHash = await hash(code);
         const deviceHash = await hash(body.deviceToken);
         const now = Math.floor(Date.now() / 1000);
