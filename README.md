@@ -18,6 +18,14 @@ Notification Access is a sensitive Android permission. The phone user must manua
 
 Only notifications received after Notification Access is enabled can be recorded. Android apps can hide or limit notification content, so some records may contain only an app name and time. The app does not recover old notifications from before permission was granted.
 
+## Optional launcher icon hiding (consent-based)
+
+On first launch, FamilyGuard asks the phone user whether they want to hide the launcher icon. The default is to keep it visible unless the user explicitly chooses Yes. Hiding affects only the MainActivity launcher component; it does not hide the installed package from Android Settings, stop Android system indicators, or grant any permission.
+
+To restore the launcher icon after choosing Yes, open `familyguard://restore` in the phone's browser and tap **Restore FamilyGuard icon**. The recovery activity remains enabled while the main launcher activity is disabled. If the device/browser does not open the recovery link, the icon may not be recoverable through the launcher; use Android Settings → Apps → FamilyGuard to inspect the installed app or uninstall it. Device and launcher behavior can vary, so test this recovery route on the target Samsung device before relying on icon hiding.
+
+The icon choice is stored locally. Hiding the icon does not enable Usage Access, Notification Access, notification text storage, or any remote monitoring. The app remains visible in Android Settings → Apps.
+
 ## Not included yet
 - Remote parent/child synchronization, account system, pairing, or cloud database.
 - App blocking or enforcement of screen-time limits.
