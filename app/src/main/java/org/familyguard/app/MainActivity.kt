@@ -29,6 +29,8 @@ class MainActivity : android.app.Activity() {
     private lateinit var targetValue: TextView
     private lateinit var notificationStatus: TextView
     private lateinit var notificationReport: TextView
+    private lateinit var remoteStatus: TextView
+    private lateinit var pairingCodeView: TextView
     private var dailyTargetMinutes = 120
 
     private val ink = 0xFF172554.toInt()
@@ -41,6 +43,7 @@ class MainActivity : android.app.Activity() {
         buildScreen()
         refreshReport()
         refreshNotificationHistory()
+        refreshRemoteStatus()
         showFirstRunIconChoice()
     }
 
@@ -110,7 +113,7 @@ class MainActivity : android.app.Activity() {
         privacyCard.addView(text("Your family's privacy matters", 16f, true, ink))
         privacyCard.addView(space(4))
         privacyCard.addView(text(
-            "This prototype runs locally on this phone. Usage totals and notification history are not uploaded. The phone user should know about and agree to any monitoring permissions.",
+            "Screen-time data stays on this phone unless its user explicitly approves parent pairing and manually taps Sync. Notification history and message contents are never uploaded.",
             13f, false, 0xFF475569.toInt()
         ))
         root.addView(privacyCard, matchWrap())
@@ -132,6 +135,32 @@ class MainActivity : android.app.Activity() {
         usageCard.addView(space(6))
         usageCard.addView(secondaryButton("Refresh today's usage") { refreshReport() })
         root.addView(usageCard, matchWrap())
+        root.addView(space(14))
+
+        val remoteCard = card()
+        remoteCard.addView(sectionTitle("Parent dashboard connection", "OPTIONAL • MANUAL SYNC"))
+        remoteCard.addView(text(
+            "Pairing requires the phone user's approval. A report contains screen-time totals, app names and package identifiers only. Notification history, notification text, messages and passwords are never uploaded. Nothing syncs automatically.",
+            13f, false, muted
+        ))
+        remoteCard.addView(space(10))
+        remoteStatus = text("Not connected. Pairing has not been approved.", 13f, true, blue)
+        remoteCard.addView(remoteStatus)
+        remoteCard.addView(space(6))
+        pairingCodeView = text("", 22f, true, ink)
+        remoteCard.addView(pairingCodeView)
+        remoteCard.addView(space(8))
+        remoteCard.addView(actionButton("Connect to parent dashboard") { requestRemoteConsent() })
+        remoteCard.addView(space(6))
+        remoteCard.addView(secondaryButton("Sync report now") { syncRemoteReport() })
+        remoteCard.addView(space(6))
+        remoteCard.addView(secondaryButton("Disconnect / cancel pairing") { disconnectRemote() })
+        remoteCard.addView(space(6))
+        remoteCard.addView(text(
+            "Pairing codes expire after 10 minutes. Reports are sent only when the phone user presses Sync.",
+            12f, false, muted
+        ))
+        root.addView(remoteCard, matchWrap())
         root.addView(space(14))
 
         val targetCard = card()
@@ -205,7 +234,7 @@ class MainActivity : android.app.Activity() {
         })
         root.addView(notificationCard, matchWrap())
         root.addView(space(18))
-        root.addView(text("FamilyGuard 1.1  •  Local-only prototype", 12f, true, muted).apply {
+        root.addView(text("FamilyGuard 1.2  •  Consent-based manual sync", 12f, true, muted).apply {
             gravity = Gravity.CENTER
         })
     }
@@ -255,6 +284,143 @@ class MainActivity : android.app.Activity() {
             }
         }
         report.text = output.toString()
+    }
+
+    private fun remoteUiPrefs() =
+        getSharedPreferences("familyguard_remote_ui", Context.MODE_PRIVATE)
+
+    private fun refreshRemoteStatus() {
+        val credentials = FamilyGuardRemote.getCredentials(this)
+        val prefs = remoteUiPrefs()
+        val code = prefs.getString("pairing_code", null)
+        val expiresAt = prefs.getLong("pairing_expires_at", 0L)
+        if (credentials == null) {
+            remoteStatus.text = "Not connected. Pairing has not been approved."
+            pairingCodeView.text = ""
+        } else if (!code.isNullOrBlank() && expiresAt > System.currentTimeMillis() / 1000L) {
+            remoteStatus.text = "Waiting for the parent dashboard to claim this code."
+            pairingCodeView.text = "Pairing code: $code"
+        } else {
+            remoteStatus.text = "Device credentials are saved. Pair or sync when ready."
+            pairingCodeView.text = ""
+        }
+    }
+
+    private fun requestRemoteConsent() {
+        AlertDialog.Builder(this)
+            .setTitle("Approve parent connection?")
+            .setMessage(
+                "If you continue, FamilyGuard will create a temporary 12-digit pairing code. " +
+                    "After the parent dashboard claims it, you may manually send screen-time totals, " +
+                    "app names and package identifiers. No notification history, message text, passwords, " +
+                    "location, camera or microphone data is sent. Reports are never sent automatically. " +
+                    "You can disconnect from this screen at any time.\n\nOnly continue if you are the phone user " +
+                    "and freely agree to this sharing."
+            )
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("I agree — create code") { _, _ -> startRemotePairing() }
+            .show()
+    }
+
+    private fun startRemotePairing() {
+        val credentials = FamilyGuardRemote.getOrCreateCredentials(this)
+        remoteStatus.text = "Creating a secure pairing code…"
+        Thread {
+            try {
+                val result = FamilyGuardRemote.startPairing(credentials)
+                val code = result.getString("pairingCode")
+                val expires = System.currentTimeMillis() / 1000L +
+                    result.optLong("expiresInSeconds", 600L)
+                remoteUiPrefs().edit()
+                    .putString("pairing_code", code)
+                    .putLong("pairing_expires_at", expires)
+                    .apply()
+                runOnUiThread {
+                    remoteStatus.text = "Waiting for the parent dashboard to claim this code."
+                    pairingCodeView.text = "Pairing code: $code"
+                    AlertDialog.Builder(this)
+                        .setTitle("Your pairing code")
+                        .setMessage(
+                            "$code\n\nEnter this 12-digit code in the FamilyGuard parent dashboard. " +
+                                "It expires in 10 minutes. Do not share it with anyone else."
+                        )
+                        .setPositiveButton("OK", null)
+                        .show()
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    remoteStatus.text = "Could not create pairing code: \${error.message ?: "Network error"}"
+                    Toast.makeText(this, "Pairing failed. Check your internet and try again.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
+    }
+
+    private fun syncRemoteReport() {
+        val credentials = FamilyGuardRemote.getCredentials(this)
+        if (credentials == null) {
+            Toast.makeText(this, "Approve and create a pairing code first.", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (!hasUsageAccess()) {
+            Toast.makeText(this, "Enable Usage Access before sending a report.", Toast.LENGTH_LONG).show()
+            return
+        }
+        remoteStatus.text = "Preparing and sending the report…"
+        Thread {
+            try {
+                val reportData = FamilyGuardRemote.buildReport(this)
+                FamilyGuardRemote.uploadReport(credentials, reportData)
+                val time = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+                    .format(Date())
+                remoteUiPrefs().edit().putString("last_sync", time).apply()
+                runOnUiThread {
+                    remoteStatus.text = "Report uploaded successfully at $time."
+                    Toast.makeText(this, "Screen-time report sent.", Toast.LENGTH_LONG).show()
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    remoteStatus.text = "Report not sent: \${error.message ?: "Network error"}"
+                    Toast.makeText(this, "Sync failed. The device may not be paired yet.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
+    }
+
+    private fun disconnectRemote() {
+        val credentials = FamilyGuardRemote.getCredentials(this)
+        if (credentials == null) {
+            Toast.makeText(this, "There is no saved parent connection to disconnect.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Disconnect FamilyGuard?")
+            .setMessage(
+                "This will revoke the device's pairing credential and delete its stored report from the server. " +
+                    "If the code has not yet been claimed, the code will simply expire."
+            )
+            .setNegativeButton("Keep connected", null)
+            .setPositiveButton("Disconnect") { _, _ ->
+                remoteStatus.text = "Disconnecting…"
+                Thread {
+                    try {
+                        FamilyGuardRemote.revokePairing(credentials)
+                        FamilyGuardRemote.clearCredentials(this)
+                        remoteUiPrefs().edit().clear().apply()
+                        runOnUiThread {
+                            remoteStatus.text = "Disconnected. The server pairing record and latest report were deleted."
+                            pairingCodeView.text = ""
+                            Toast.makeText(this, "FamilyGuard disconnected.", Toast.LENGTH_LONG).show()
+                        }
+                    } catch (error: Exception) {
+                        runOnUiThread {
+                            remoteStatus.text = "Could not confirm disconnection: \${error.message ?: "Network error"}"
+                            Toast.makeText(this, "Disconnection was not confirmed. Please retry while online.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }.start()
+            }
+            .show()
     }
 
     private fun refreshNotificationHistory() {
