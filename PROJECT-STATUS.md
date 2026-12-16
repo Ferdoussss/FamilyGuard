@@ -41,7 +41,7 @@ Excluded by design: stealth or hidden operation, notification/message contents, 
 - PR #4 — Stage 2 backend and parent dashboard: https://github.com/Ferdoussss/FamilyGuard/pull/4 (open, not merged; latest checked as mergeable).
 - PR #6 — Android pairing and usage sync: https://github.com/Ferdoussss/FamilyGuard/pull/6 (draft; latest checked as not mergeable).
 - PR #7 — UTC usage-day and sync-state correction: https://github.com/Ferdoussss/FamilyGuard/pull/7 (draft; based on PR #6; latest checked as mergeable).
-- PR #8 — Android Keystore credential encryption: https://github.com/Ferdoussss/FamilyGuard/pull/8 (draft; based on PR #7; backend CI passed, Android build pending at the time of this update).
+- PR #8 — Android Keystore credential encryption: https://github.com/Ferdoussss/FamilyGuard/pull/8 (draft; based on PR #7; Android build and backend CI passed; physical-device validation remains pending).
 - All remain unmerged. No PR merge, production migration, or Worker deployment has been performed.
 
 ## Verification evidence
@@ -50,8 +50,10 @@ Excluded by design: stealth or hidden operation, notification/message contents, 
 - Backend PR CI run 49880227102: passed npm checks/tests and embedded dashboard syntax; production deploy job was skipped.
 - Android build run 49876090629: debug APK build succeeded from commit `173c1b0b550c73663f11a9d98071e193c6a6aa14`.
 - Android/backend PR run 49876090641: tests passed; deploy job skipped.
+- Keystore-hardening Android build run 49882072911: Gradle debug APK build and integrated Worker syntax check passed; backend test run 49882073715 passed and production deploy was skipped.
 - APK ZIP integrity check passed. The ZIP contains exactly one `app-debug.apk`.
-- APK SHA-256: `4d1d9fd0366cd26890a33562dbc662d8fca3859a997eb91dc05818f975391dde`.
+- Original APK SHA-256: `4d1d9fd0366cd26890a33562dbc662d8fca3859a997eb91dc05818f975391dde`.
+- Keystore-hardening APK SHA-256: `eb624fb23b0241afe8e604e1dde5ba2e393d475dc8f30839fcf54e7cfec8cf49`; ZIP SHA-256: `116e03071c145bdcce684b467ec663c9f743712737d95857909ac67446a131dc`.
 - Local SQLite migration checks passed: eight Stage 2 tables created, legacy report preserved, orphan foreign keys rejected, cascade deletion verified.
 - These are source/CI/archive checks, not real-device tests.
 
@@ -78,4 +80,4 @@ Excluded by design: stealth or hidden operation, notification/message contents, 
 10. Validate PR #8 Android Keystore migration and encrypted-token lifecycle with CI and a physical device before merging.
 
 ## Build artifact
-GitHub Actions artifact `FamilyGuard-debug-apk` from run 49876090629 expires 2026-12-23. It is a debug/test APK, not a production-signed release.
+GitHub Actions artifact `FamilyGuard-debug-apk` from run 49876090629 expires 2026-12-23. The newer Keystore-hardening artifact from run 49882072911 also expires 2026-12-23. Both are debug/test APKs, not production-signed releases.
