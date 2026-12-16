@@ -91,8 +91,13 @@ class MainActivity : Activity() {
         val deviceId = prefs.getString("device_id", null) ?: UUID.randomUUID().toString().also {
             prefs.edit().putString("device_id", it).apply()
         }
-        val token = DeviceCredentialStore.getToken(this) ?: randomToken().also {
-            DeviceCredentialStore.saveToken(this, it)
+        val token = try {
+            DeviceCredentialStore.getToken(this) ?: randomToken().also {
+                DeviceCredentialStore.saveToken(this, it)
+            }
+        } catch (e: Exception) {
+            details.text = "Could not access the saved device credential: ${e.message}. No pairing request was sent. Your saved credential was not changed."
+            return
         }
         details.text = "Requesting a one-time pairing code…"
         Thread {
@@ -107,8 +112,12 @@ class MainActivity : Activity() {
                     details.text = "Pairing code: $code\nGive this 12-digit code to the parent to enter on the FamilyGuard dashboard. It expires in 10 minutes. Pairing is not complete until the parent claims it."
                 }
             } catch (e: Exception) {
-                DeviceCredentialStore.clearToken(this)
-                runOnUiThread { details.text = "Could not start pairing: ${e.message}" }
+                // Keep the same credential: the server may have accepted the request even if
+                // the response was lost. A retry can safely replace the pending pairing code.
+                prefs.edit().remove("pairing_code").apply()
+                runOnUiThread {
+                    details.text = "Could not start pairing: ${e.message}. Your saved device credential was kept; check the connection and try again."
+                }
             }
         }.start()
     }
