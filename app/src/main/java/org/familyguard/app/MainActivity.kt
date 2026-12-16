@@ -1,5 +1,6 @@
 package org.familyguard.app
 
+import android.app.AlertDialog
 import android.app.AppOpsManager
 import android.app.usage.UsageStats
 import android.app.usage.UsageStatsManager
@@ -34,6 +35,34 @@ class MainActivity : android.app.Activity() {
         buildScreen()
         refreshReport()
         refreshNotificationHistory()
+        showFirstRunIconChoice()
+    }
+
+    private fun showFirstRunIconChoice() {
+        val prefs = getSharedPreferences("familyguard_safety", Context.MODE_PRIVATE)
+        if (prefs.contains("icon_choice_saved")) return
+
+        AlertDialog.Builder(this)
+            .setTitle("FamilyGuard safety")
+            .setMessage(
+                "Would you like to hide the FamilyGuard app icon for your safety?\n\n" +
+                    "If you choose Yes, the icon disappears from the launcher, but FamilyGuard remains visible in Android Settings → Apps. " +
+                    "To restore the icon later, open this address in the phone's browser: familyguard://restore"
+            )
+            .setPositiveButton("Yes, hide icon") { _, _ ->
+                prefs.edit().putBoolean("icon_choice_saved", true).putBoolean("icon_hidden", true).apply()
+                packageManager.setComponentEnabledSetting(
+                    ComponentName(this, MainActivity::class.java),
+                    android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    android.content.pm.PackageManager.DONT_KILL_APP
+                )
+                finish()
+            }
+            .setNegativeButton("No, keep visible") { _, _ ->
+                prefs.edit().putBoolean("icon_choice_saved", true).putBoolean("icon_hidden", false).apply()
+            }
+            .setCancelable(false)
+            .show()
     }
 
     override fun onResume() {
