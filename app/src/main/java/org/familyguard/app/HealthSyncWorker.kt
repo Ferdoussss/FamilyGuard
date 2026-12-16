@@ -19,6 +19,13 @@ private const val FAMILYGUARD_API = "https://familyguard-api.hedi-jamshid420.wor
 class HealthSyncWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
         val prefs = applicationContext.getSharedPreferences("familyguard_v15", Context.MODE_PRIVATE)
+        val setupAccepted = try {
+            SetupConsentStore.readDecision(applicationContext) == true
+        } catch (_: Exception) {
+            false
+        }
+        // Never upload usage unless the first-run consent was explicitly accepted.
+        if (!setupAccepted) return Result.success()
         val token = try { DeviceCredentialStore.getToken(applicationContext) } catch (_: Exception) { return Result.failure() } ?: return Result.success()
         return try {
             val appOps = applicationContext.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
@@ -56,8 +63,11 @@ class HealthSyncWorker(context: Context, params: WorkerParameters) : Worker(cont
             val report = JSONObject().put("date", date)
                 .put("totalMinutes", TimeUnit.MILLISECONDS.toMinutes(totalMs).coerceAtMost(1440))
                 .put("usage", usage).put("installedApps", JSONArray())
+            // Re-check consent immediately before network transmission; a decline cancels queued work.
+            if (isStopped || SetupConsentStore.readDecision(applicationContext) != true) return Result.success()
             request("/api/report", "POST", report, token)
             try {
+                if (isStopped || SetupConsentStore.readDecision(applicationContext) != true) return Result.success()
                 request("/api/usage", "POST", JSONObject().put("snapshots", snapshots), token)
             } catch (e: Exception) {
                 // A 404 means the currently deployed legacy Worker has not received Stage 2 yet.
