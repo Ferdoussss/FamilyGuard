@@ -21,7 +21,7 @@ async function bodyOf(request) {
   try { return JSON.parse(raw || "{}"); } catch { throw new Error("Invalid JSON body."); }
 }
 function id() { return crypto.randomUUID(); }
-function validTimeZone(value) {
+export function validTimeZone(value) {
   if (typeof value !== "string" || !value || value.length > 64) return false;
   try { new Intl.DateTimeFormat("en-US", { timeZone: value }).format(0); return true; }
   catch { return false; }
