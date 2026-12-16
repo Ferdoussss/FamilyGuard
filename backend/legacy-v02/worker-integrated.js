@@ -248,14 +248,14 @@ export default {
           headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }
         });
       }
-      const stage2Response = await handleStage2(request, env, url);
-      if (stage2Response) return stage2Response;
-
       return reply({ error: "Not found." }, 404);
     }
     if (!env.DB) return reply({ error: "Database is not configured." }, 503);
 
     try {
+      const stage2Response = await handleStage2(request, env, url);
+      if (stage2Response) return stage2Response;
+
       if (url.pathname === "/api/pair/start" && request.method === "POST") {
         const body = await readJson(request);
         if (body.consent !== true) return reply({ error: "Device-user consent is required." }, 400);
