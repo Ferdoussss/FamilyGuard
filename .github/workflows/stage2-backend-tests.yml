@@ -28,10 +28,27 @@ jobs:
           python3 - <<'PY'
           import json, pathlib, re
           source = pathlib.Path("backend/legacy-v02/worker-integrated.js").read_text()
-          match = re.search(r'const DASHBOARD_HTML = ("(?:\\\\.|[^"\\\\])*");', source)
-          if not match:
-              raise SystemExit("Could not extract embedded dashboard HTML")
-          html = json.loads(match.group(1))
+          marker = "const DASHBOARD_HTML = "
+          start = source.find(marker)
+          if start < 0:
+              raise SystemExit("Dashboard HTML declaration not found")
+          start += len(marker)
+          if start >= len(source) or source[start] != '"':
+              raise SystemExit("Dashboard HTML is not a quoted string")
+          end = start + 1
+          escaped = False
+          while end < len(source):
+              char = source[end]
+              if escaped:
+                  escaped = False
+              elif char == "\\\\":
+                  escaped = True
+              elif char == '"':
+                  break
+              end += 1
+          if end >= len(source):
+              raise SystemExit("Unterminated dashboard HTML string")
+          html = json.loads(source[start:end + 1])
           scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
           if len(scripts) != 1:
               raise SystemExit("Expected exactly one dashboard script")
