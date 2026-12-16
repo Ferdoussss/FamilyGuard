@@ -113,8 +113,8 @@ class MainActivity : Activity() {
     }
 
     private fun disconnect() {
-        if (!isPaired()) {
-            details.text = "This phone is not paired."
+        if (prefs.getString("device_token", null).isNullOrBlank()) {
+            details.text = "This phone has no active pairing."
             return
         }
         android.app.AlertDialog.Builder(this)
