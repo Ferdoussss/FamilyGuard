@@ -76,6 +76,10 @@ Excluded by design: stealth or hidden operation, private message or notification
 4. Keep screen-time and app/web policies labelled as saved settings until Android-supported enforcement is separately designed, implemented and tested with explicit device-user consent.
 5. Production migration, Worker deployment and any public release require separate explicit approval.
 
-## Current working branch
+## Latest source status
 
-The branch `finish/visible-android-ui-and-project-record` contains a visual refresh of the visible Android screen and corrections to the project documentation. It is not merged to `main`. No tests/builds were run for this branch at the user's request.
+- PR #12 — visible Android UI refresh and corrected README/project status. Merged to `main` on 2026-12-17.
+- Merge commit: `4cf0ec6811f6e5b97bf09178b16d90ff522ba8c5`.
+- No tests, builds, device runs, production database migration or Worker deployment were performed for PR #12, as requested by the owner.
+- The merged source is not verified for real-world use. Complete a build and real-device validation before relying on it.
+- Production migration, Worker deployment and any public release remain separate actions requiring explicit approval.
