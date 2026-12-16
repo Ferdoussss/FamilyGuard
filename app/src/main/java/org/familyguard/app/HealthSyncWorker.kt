@@ -96,6 +96,7 @@ object SyncScheduler {
     fun enqueueNow(context: Context) {
         val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
         val work = OneTimeWorkRequestBuilder<HealthSyncWorker>().setConstraints(constraints).build()
-        WorkManager.getInstance(context).enqueue(work)
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "familyguard-usage-sync-now", ExistingWorkPolicy.REPLACE, work)
     }
 }
