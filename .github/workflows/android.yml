@@ -2,7 +2,7 @@ name: Build FamilyGuard APK
 
 on:
   push:
-    branches: [ "main", "integration/stage2-android-v1.5" ]
+    branches: [ "main", "integration/stage2-android-v1.5", "fix/utc-usage-and-sync-state" ]
   workflow_dispatch:
 
 permissions:
@@ -30,6 +30,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Check integrated Worker JavaScript syntax
+        run: |
+          cp backend/legacy-v02/worker-integrated.js /tmp/familyguard-worker.mjs
+          node --check /tmp/familyguard-worker.mjs
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
       - name: Upload APK artifact
