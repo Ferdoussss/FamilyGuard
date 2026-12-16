@@ -154,11 +154,53 @@ class MainActivity : android.app.Activity() {
         remoteCard.addView(actionButton("Connect to parent dashboard") { requestRemoteConsent() })
         remoteCard.addView(space(6))
         remoteCard.addView(secondaryButton("Sync report now") { syncRemoteReport() })
+        remoteCard.addView(space(8))
+        val automaticSyncSwitch = Switch(this).apply {
+            text = "Automatically sync screen time every 6 hours"
+            textSize = 14f
+            setTextColor(ink)
+            isChecked = FamilyGuardAutoSync.isEnabled(this@MainActivity)
+            setOnCheckedChangeListener { _, enabled ->
+                if (!enabled) {
+                    FamilyGuardAutoSync.setEnabled(this@MainActivity, false)
+                } else if (FamilyGuardRemote.getCredentials(this@MainActivity) == null ||
+                    !hasUsageAccess()) {
+                    isChecked = false
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Pair the dashboard and enable Usage Access first.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("Enable automatic screen-time sync?")
+                        .setMessage(
+                            "With your approval, FamilyGuard will send screen-time totals, app names " +
+                                "and package identifiers to the paired parent dashboard approximately every 6 hours. " +
+                                "Android may delay background work to save battery. Notification history and notification " +
+                                "text are not included. You can turn this off here at any time."
+                        )
+                        .setNegativeButton("Cancel") { _, _ -> isChecked = false }
+                        .setPositiveButton("Enable") { _, _ ->
+                            FamilyGuardAutoSync.setEnabled(this@MainActivity, true)
+                            Toast.makeText(this@MainActivity, "Automatic screen-time sync enabled.", Toast.LENGTH_LONG).show()
+                        }
+                        .setOnCancelListener { isChecked = false }
+                        .show()
+                }
+            }
+        }
+        remoteCard.addView(automaticSyncSwitch)
+        remoteCard.addView(text(
+            "Automatic sync sends screen-time data only. It does not upload notification contents.",
+            12f, false, muted
+        ))
         remoteCard.addView(space(6))
         remoteCard.addView(secondaryButton("Disconnect / cancel pairing") { disconnectRemote() })
         remoteCard.addView(space(6))
         remoteCard.addView(text(
-            "Pairing codes expire after 10 minutes. Reports are sent only when the phone user presses Sync.",
+            "Pairing codes expire after 10 minutes. Manual sync is available at any time. " +
+                "Automatic sync is optional and runs approximately every 6 hours while enabled.",
             12f, false, muted
         ))
         root.addView(remoteCard, matchWrap())
