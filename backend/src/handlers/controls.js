@@ -74,7 +74,7 @@ export async function webPolicies(request, env, childId) {
   const normalized=[]; const seen=new Set();
   for(const p of body.policies){
     if(!p||!validDomain(p.domain)||!['allow','block'].includes(p.action)||(p.category!==undefined&&(typeof p.category!=='string'||p.category.length>40))) return fail('INVALID_POLICY','Each rule needs a valid domain and allow/block action',400);
-    const domain=p.domain.toLowerCase().replace(/^https?:\\/\\//,'').replace(/\\/$/,'');
+    const domain=p.domain.toLowerCase().replace(/^https?:\/\//,'').replace(/\/$/,'');
     if(seen.has(domain)) return fail('DUPLICATE_DOMAIN','Each domain may appear once',400);
     seen.add(domain); normalized.push({...p,domain});
   }
@@ -148,7 +148,7 @@ export async function uploadUsage(request,env){
   if(!Array.isArray(body.snapshots)||body.snapshots.length>200) return fail('INVALID_SNAPSHOTS','snapshots must be an array of at most 200 entries',400);
   const seen=new Set();
   for(const item of body.snapshots){
-    if(!item||!validPackage(item.packageName)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(item.date)||!Number.isInteger(item.foregroundMs)||item.foregroundMs<0||item.foregroundMs>86400000||(item.appName!==undefined&&(typeof item.appName!=='string'||item.appName.length>120))) return fail('INVALID_SNAPSHOT','Each snapshot needs date, packageName and foregroundMs from 0 to 86400000',400);
+    if(!item||!validPackage(item.packageName)||!/^\d{4}-\d{2}-\d{2}$/.test(item.date)||!Number.isInteger(item.foregroundMs)||item.foregroundMs<0||item.foregroundMs>86400000||(item.appName!==undefined&&(typeof item.appName!=='string'||item.appName.length>120))) return fail('INVALID_SNAPSHOT','Each snapshot needs date, packageName and foregroundMs from 0 to 86400000',400);
     const parsed=new Date(item.date+'T00:00:00Z');
     if(Number.isNaN(parsed.getTime())||parsed.toISOString().slice(0,10)!==item.date) return fail('INVALID_DATE','Snapshot date must be a real YYYY-MM-DD date',400);
     const key=item.date+'|'+item.packageName;
