@@ -27,8 +27,8 @@ input{width:100%;background:#0d1830;border:1px solid #344968;border-radius:12px;
 <header class="top"><div class="brand"><div class="mark">F</div><div><h1>FamilyGuard</h1><div class="sub">PARENT DASHBOARD · REMOTE REPORTS</div></div></div><span class="state" id="connection">NOT CONNECTED</span></header>
 <section class="hero"><div><h2>Stay informed. Stay connected.</h2><p>View the latest screen-time report shared by your paired Android device.<br>Reports refresh when the device synchronizes.</p></div><div class="orb">⌁</div></section>
 <section class="panel" id="pairPanel"><div class="section-head"><h3>Connect an Android device</h3><span class="state">PAIRING</span></div>
-<p class="sub" style="font-size:13px;line-height:1.6">On the Android phone, open FamilyGuard, review the sharing notice, and choose <b>Allow parent connection</b>. Enter the 8-digit code shown on that phone.</p>
-<div class="pair"><input id="pairCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="8-digit code" aria-label="8-digit pairing code"><button id="pairBtn">Connect device</button></div><div class="msg" id="pairMsg" role="status"></div>
+<p class="sub" style="font-size:13px;line-height:1.6">On the Android phone, open FamilyGuard, review the sharing notice, and choose <b>Allow parent connection</b>. Enter the 12-digit code shown on that phone.</p>
+<div class="pair"><input id="pairCode" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="8-digit code" aria-label="12-digit pairing code"><button id="pairBtn">Connect device</button></div><div class="msg" id="pairMsg" role="status"></div>
 <div class="notice"><b>Privacy:</b> screen-time totals, app names and package identifiers are sent to the configured cloud database after the Android user approves pairing. Only the latest report is retained. Disconnecting deletes the paired record and latest report.</div></section>
 <section id="connectedPanel" hidden>
 <div class="grid"><article class="card"><div class="metric-label">Today's screen time</div><div class="metric" id="totalTime">—</div><div class="hint">Reported by Android</div></article><article class="card"><div class="metric-label">Installed apps</div><div class="metric" id="installedCount">—</div><div class="hint">Launchable apps reported</div></article><article class="card"><div class="metric-label">Last synchronization</div><div class="metric" id="lastSync">—</div><div class="hint" id="deviceId">Device</div></article></div>
@@ -57,7 +57,7 @@ function showPaired(paired) {
 }
 async function connect() {
   const code=$("pairCode").value.trim();
-  if(!/^\d{8}$/.test(code)){$("pairMsg").textContent="Enter all 8 digits.";return;}
+  if(!/^\d{8}$/.test(code)){$("pairMsg").textContent="Enter all 12 digits.";return;}
   $("pairBtn").disabled=true;$("pairMsg").textContent="Connecting securely…";
   try {
     const data=await call("/api/pair/claim",{method:"POST",body:JSON.stringify({code})});
@@ -101,7 +101,7 @@ async function disconnect() {
   catch(e){alert(e.message);}
 }
 $("pairBtn").addEventListener("click",connect);
-$("pairCode").addEventListener("input",e=>{e.target.value=e.target.value.replace(/\D/g,"").slice(0,8);});
+$("pairCode").addEventListener("input",e=>{e.target.value=e.target.value.replace(/\D/g,"").slice(0,12);});
 $("refreshBtn").addEventListener("click",refresh);$("disconnectBtn").addEventListener("click",disconnect);
 if(parentToken){showPaired(true);refresh().catch(()=>showPaired(false));}else showPaired(false);
 </script></body></html>
