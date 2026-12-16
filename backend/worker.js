@@ -76,7 +76,7 @@ export default {
         const attemptRow = await env.DB.prepare("SELECT attempts FROM pair_attempts WHERE ip_hash = ?").bind(ipHash).first();
         if (attemptRow && attemptRow.attempts > 10) return reply({ error: "Too many pairing attempts. Wait 10 minutes and try again." }, 429);
         const body = await readJson(request);
-        if (typeof body.code !== "string" || !/^\d{8}$/.test(body.code)) return reply({ error: "Enter the 8-digit pairing code." }, 400);
+        if (typeof body.code !== "string" || !/^\d{8}$/.test(body.code)) return reply({ error: "Enter the 12-digit pairing code." }, 400);
         const codeHash = await hash(body.code);
         const now = Math.floor(Date.now() / 1000);
         const device = await env.DB.prepare(
