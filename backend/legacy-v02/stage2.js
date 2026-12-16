@@ -88,7 +88,7 @@ export async function handleStage2(request, env, url = new URL(request.url)) {
       const rows = await env.DB.prepare("SELECT " + cols + " FROM " + table + " WHERE device_id=? ORDER BY 1").bind(device.device_id).all();
       return json({ ok: true, policies: rows.results || [] });
     }
-    if (method !== "PUT") return fail("Method not allowed.", 405);
+    if (method !== "POST") return fail("Method not allowed.", 405);
     let b; try { b = await bodyOf(request); } catch (e) { return fail(e.message); }
     if (!Array.isArray(b.policies) || b.policies.length > (isApp ? 200 : 500)) return fail("Invalid policies array.");
     const seen = new Set(), stmts = [env.DB.prepare("DELETE FROM " + table + " WHERE device_id=?").bind(device.device_id)], now = nowSec();
