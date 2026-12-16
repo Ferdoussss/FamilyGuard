@@ -2,7 +2,7 @@ name: Build FamilyGuard APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "feature/remote-parent-dashboard" ]
   workflow_dispatch:
 
 permissions:
@@ -30,6 +30,8 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Check remote API JavaScript syntax
+        run: node --input-type=module --check < backend/worker.js
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
       - name: Upload APK artifact
