@@ -54,7 +54,7 @@ export default {
         const existing = await env.DB.prepare("SELECT parent_token_hash FROM devices WHERE device_id = ?").bind(body.deviceId).first();
         if (existing && existing.parent_token_hash) return reply({ error: "This device is already paired. Unpair it before starting again." }, 409);
 
-        const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 100000000).padStart(8, "0");
+        const random = crypto.getRandomValues(new Uint8Array(6));\n        const randomValue = random.reduce((value, byte) => (value << 8n) | BigInt(byte), 0n);\n        const code = String(randomValue % 1000000000000n).padStart(12, "0");
         const codeHash = await hash(code);
         const deviceHash = await hash(body.deviceToken);
         const now = Math.floor(Date.now() / 1000);
