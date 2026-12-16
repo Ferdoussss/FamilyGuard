@@ -12,16 +12,14 @@ This adapter is specifically for the deployed Worker schema inspected on 2026-12
 - Screen-time limits are configuration; the Android app must use Android UsageStats/foreground controls with user-visible permissions and enforce the limit locally.
 - Alerts are stored in the API/dashboard response. Push notifications are not implemented by this adapter.
 
-## Add to the Worker
-1. Put `stage2.js` alongside the deployed Worker source (or inline its contents in the current single-file Worker).
-2. Add this import at the top: `import { handleStage2 } from './stage2.js';`
-3. In `fetch(request, env)`, after constructing `url` and confirming `env.DB` exists, but before the legacy final 404 response, insert:
-   ```js
-   const stage2Response = await handleStage2(request, env, url);
-   if (stage2Response) return stage2Response;
-   ```
-4. Apply `0003_legacy_v02_stage2.sql` to a staging copy first. Confirm the existing `devices` table has `device_id` as its primary/unique key and that foreign keys are enabled.
-5. Only after staging tests and explicit approval should the same migration be applied to production and the updated Worker deployed.
+## Integrated Worker artifact
+`worker-integrated.js` is a complete single-file copy of the currently deployed Worker source with the Stage 2 adapter inserted. It preserves the existing dashboard, pairing, report, revoke and disconnect routes. Review and syntax-check this file before deployment; do not deploy it directly to production yet.
+
+## Staging-first rollout
+1. Create or use an isolated staging D1 database with the same legacy `devices(device_id)` schema and a staging Worker binding. Do not point staging at production D1.
+2. Apply `0003_legacy_v02_stage2.sql` to staging only. Confirm the `devices.device_id` key is unique and foreign-key behavior is supported.
+3. Deploy `worker-integrated.js` to the staging Worker and test existing pairing/report routes plus every Stage 2 route.
+4. Only after staging passes and the owner explicitly approves should the additive migration and Worker update be applied to production.
 
 ## Endpoints
 - Parent: GET/POST `/api/controls/screen-time`; GET/POST `/api/controls/apps`; GET/POST `/api/controls/web`; GET/POST `/api/controls/geofences`; DELETE `/api/controls/geofences/:id`; GET `/api/dashboard`
