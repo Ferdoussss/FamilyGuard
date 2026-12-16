@@ -47,7 +47,7 @@ Excluded by design: stealth or hidden operation, private message or notification
 
 - Added `SetupConsentStore.kt`, which encrypts the accepted/declined setup decision using AES-GCM and a dedicated Android Keystore key alias.
 - MainActivity checks the saved decision before building the normal app UI or scheduling sync.
-- The first-run dialog cannot be dismissed without choosing YES or NO. YES opens the existing visible app; NO shows a setup-declined screen, cancels local scheduled sync (including work left by an earlier install), and attempts to revoke any existing server pairing. If revocation fails, the encrypted credential is retained, but local sync remains cancelled.
+- The first-run dialog cannot be dismissed without choosing YES or NO. YES opens the existing visible app; NO shows a setup-declined screen, cancels local scheduled sync (including work left by an earlier install), and attempts to revoke any existing server pairing. If revocation fails, the encrypted credential is retained, but local sync remains cancelled. The background worker also checks the saved consent before sending usage data and rechecks immediately before uploads.
 - The launcher activity and normal launcher icon remain present for both choices. No alternate hidden launch mechanism or visibility toggle is implemented.
 - Automated build and runtime verification are pending for this change.
 
