@@ -241,7 +241,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     const url = new URL(request.url);
     if (url.pathname === "/api/health" && request.method === "GET") {
-      return reply({ ok: true, service: "FamilyGuard API", version: "0.2.0" });
+      return reply({ ok: true, service: "FamilyGuard API", version: "1.7.0" });
     }
     if (!url.pathname.startsWith("/api/")) {
       if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) {

@@ -75,6 +75,11 @@ Still excluded by design: stealth or hidden operation, icon hiding, keystroke ca
 - One-time-code context now includes a bare "code", so "Your code is 448213" is redacted on both the phone and the server. Password-change and "login from ..." phrasings were added to the sign-in detector.
 - `app/src/test/java/org/familyguard/app/EventFiltersTest.kt` runs on the JVM with the same vectors as the Worker tests, and `.github/workflows/android.yml` now runs `testDebugUnitTest` before building the APK.
 
+### Production deployment (2026-12-16)
+- Migrations `0003` and `0004` applied to D1 `family_guard`; the Worker now serves 1.7.0 at `https://familyguard-api.hedi-jamshid420.workers.dev`.
+- `backend/wrangler.toml` records the worker name, entry point and D1 binding so the deploy workflow is reproducible; the workflow gate now checks the real entry point instead of a Stage 1 file that is not in this repo.
+- 17/17 live checks passed against production, including server-side rejection of authenticator/banking packages and OTP redaction. Test data was deleted and the test device revoked.
+
 ### Verification performed locally for 1.7.0
 - `gradle --no-daemon assembleDebug` with JDK 17, AGP 8.7.3, Kotlin 2.0.21, platform 35 and build-tools 35.0.0: BUILD SUCCESSFUL, APK produced (`org.familyguard.app`, versionCode 8, versionName 1.7.0) with the expected permissions and the listener service declared. Only deprecation warnings.
 - `backend`: `npm run check` passed; `npm test` passed 18 tests (7 Stage 2, 11 new event tests).

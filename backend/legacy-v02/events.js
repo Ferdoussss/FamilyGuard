@@ -85,6 +85,60 @@ const shortText = (value, max = MAX_SHORT) =>
 
 const longText = (value) => (typeof value === "string" ? redactOtp(value).slice(0, MAX_TEXT) : "");
 
+const SENSITIVE_PACKAGES = new Set([
+  "com.google.android.apps.authenticator2",
+  "com.authy.authy",
+  "com.microsoft.authenticator",
+  "com.azure.authenticator",
+  "com.duosecurity.duomobile",
+  "org.fedorahosted.freeotp",
+  "com.authenticator.app",
+  "com.lastpass.lpandroid",
+  "com.onepassword.android",
+  "com.agilebits.onepassword",
+  "com.bitwarden.android",
+  "com.x8bit.bitwarden",
+  "com.dashlane",
+  "com.keepersecurity.passwordmanager",
+  "com.sbi.SBIFreedomPlus",
+  "com.sbi.lotusintouch",
+  "com.phonepe.app",
+  "net.one97.paytm",
+  "com.google.android.apps.nbu.paisa.user",
+  "com.paypal.android.p2pmobile",
+  "com.venmo",
+  "com.squareup.cash",
+  "com.chase.sig.android",
+  "com.bankofamerica.cashpromobile",
+  "com.wf.wellsfargomobile",
+  "com.hdfcbank.mobilebanking",
+  "com.axis.mobile",
+  "com.icicibank.mobilebanking",
+  "com.kotak.mobilebanking",
+  "com.digilocker.android",
+]);
+
+const SENSITIVE_NAME =
+  /(authenticator|password.?manager|keypass|netbanking|mobilebanking|\.banking|\.bank\b)/i;
+
+/**
+ * The phone drops these apps before queueing. The server repeats the check so a
+ * modified or outdated client cannot upload authenticator, password-manager or
+ * banking content.
+ */
+export function isSensitivePackage(pkg) {
+  if (typeof pkg !== "string" || !pkg) return false;
+  return SENSITIVE_PACKAGES.has(pkg) || SENSITIVE_NAME.test(pkg);
+}
+
+const LOGIN_ALERT =
+  /((new|unrecogni[sz]ed|unusual|unfamiliar)\s+(sign[-\s]?in|login|device|location))|(verification code)|(security alert)|(password\s+(?:was\s+|has\s+been\s+)?(?:changed|reset|updated))|(2fa|two[-\s]?factor)|((sign[-\s]?in|login)\s+(attempt|alert|from))/i;
+
+/** Sign-in notices are detected again here in case the client omitted the flag. */
+export function looksLikeLoginAlert(text) {
+  return typeof text === "string" && text.trim() !== "" && LOGIN_ALERT.test(text);
+}
+
 export function validPackageName(value) {
   return (
     typeof value === "string" &&
@@ -111,20 +165,25 @@ function normalizePayload(type, payload) {
 
   switch (type) {
     case "notification":
-    case "notification_dismissed":
+    case "notification_dismissed": {
+      if (isSensitivePackage(pkg)) return null;
+      const title = shortText(p.title, 200);
+      const text = longText(p.text);
+      const bigText = longText(p.bigText);
       return {
         ...base,
         app: shortText(p.app, 80),
         kind: p.kind === "message" ? "message" : "system",
-        title: shortText(p.title, 200),
-        text: longText(p.text),
-        bigText: longText(p.bigText),
+        title,
+        text,
+        bigText,
         sender: shortText(p.sender, MAX_SHORT),
         category: shortText(p.category, 60),
         channel: shortText(p.channel, 60),
-        loginAlert: p.loginAlert === true,
+        loginAlert: p.loginAlert === true || looksLikeLoginAlert(`${title} ${text} ${bigText}`),
         ongoing: p.ongoing === true,
       };
+    }
     case "call":
     case "call_deleted":
       return {
@@ -142,6 +201,7 @@ function normalizePayload(type, payload) {
         direction: p.direction === "out" ? "out" : "in",
       };
     case "app_usage":
+      if (isSensitivePackage(pkg)) return null;
       return {
         ...base,
         appLabel: shortText(p.appLabel, 80),

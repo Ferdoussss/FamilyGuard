@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeEvent, redactOtp, validPackageName } from '../legacy-v02/events.js';
+import {
+  isSensitivePackage,
+  looksLikeLoginAlert,
+  normalizeEvent,
+  redactOtp,
+  validPackageName,
+} from '../legacy-v02/events.js';
 
 const NOW = 1_800_000_000_000;
 
@@ -114,4 +120,51 @@ test('oversized text is truncated instead of stored whole', () => {
     id: 'big', type: 'sms', ts: NOW, payload: { body: 'x'.repeat(50000) },
   }, NOW);
   assert.ok(JSON.parse(event.payload).body.length <= 1000);
+});
+
+test('sensitive packages are dropped by the server too', () => {
+  const make = (pkg) => ({
+    id: 'e1',
+    type: 'notification',
+    ts: NOW - 1000,
+    dedupe: 'x:' + pkg,
+    payload: { pkg, title: 'Bank', text: 'Rs 250 debited' },
+  });
+  assert.equal(normalizeEvent(make('com.google.android.apps.authenticator2'), NOW), null);
+  assert.equal(normalizeEvent(make('com.lastpass.lpandroid'), NOW), null);
+  assert.equal(normalizeEvent(make('com.hdfcbank.mobilebanking'), NOW), null);
+  assert.equal(normalizeEvent(make('com.some.banking.app'), NOW), null);
+  const kept = normalizeEvent(make('com.whatsapp'), NOW);
+  assert.ok(kept);
+  assert.equal(JSON.parse(kept.payload).pkg, 'com.whatsapp');
+  assert.equal(isSensitivePackage('com.whatsapp'), false);
+  assert.equal(isSensitivePackage(''), false);
+});
+
+test('sign-in notices are detected when the client omits the flag', () => {
+  const ev = normalizeEvent(
+    {
+      id: 'e2',
+      type: 'notification',
+      ts: NOW - 1000,
+      dedupe: 'login:1',
+      payload: { pkg: 'com.google.android.gm', title: 'Security alert', text: 'New sign-in on Chrome' },
+    },
+    NOW
+  );
+  assert.equal(JSON.parse(ev.payload).loginAlert, true);
+
+  const chat = normalizeEvent(
+    {
+      id: 'e3',
+      type: 'notification',
+      ts: NOW - 1000,
+      dedupe: 'login:2',
+      payload: { pkg: 'com.whatsapp', kind: 'message', title: 'Amma', text: 'Dinner at 8?' },
+    },
+    NOW
+  );
+  assert.equal(JSON.parse(chat.payload).loginAlert, false);
+  assert.equal(looksLikeLoginAlert('Login from an unrecognised device'), true);
+  assert.equal(looksLikeLoginAlert('Dinner at 8?'), false);
 });
