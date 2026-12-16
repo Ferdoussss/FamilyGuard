@@ -139,6 +139,14 @@ export default {
         });
       }
 
+      if (url.pathname === "/api/pair/revoke" && request.method === "POST") {
+        const token = bearer(request);
+        if (!token) return reply({ error: "Device authorization required." }, 401);
+        const result = await env.DB.prepare("DELETE FROM devices WHERE device_token_hash = ?").bind(await hash(token)).run();
+        if (!result.meta || result.meta.changes !== 1) return reply({ error: "No paired device found." }, 404);
+        return reply({ ok: true, revoked: true });
+      }
+
       if (url.pathname === "/api/pair" && request.method === "DELETE") {
         const token = bearer(request);
         if (!token) return reply({ error: "Parent authorization required." }, 401);
