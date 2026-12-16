@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "familyguard-api",
+  "main": "backend/worker.js",
+  "compatibility_date": "2026-12-16",
+  "assets": {
+    "directory": "./parent-dashboard",
+    "binding": "ASSETS"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "family_guard",
+      "database_id": "68668b4e-aefc-40d6-abfe-6afc0fcd1a26"
+    }
+  ]
+}
