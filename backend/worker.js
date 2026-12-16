@@ -1,5 +1,4 @@
 const cors = {
-  "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization"
 };
@@ -66,6 +65,16 @@ export default {
       }
 
       if (url.pathname === "/api/pair/claim" && request.method === "POST") {
+        const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+        const ipHash = await hash(ip);
+        const now = Math.floor(Date.now() / 1000);
+        const windowStart = now - (now % 600);
+        await env.DB.prepare("DELETE FROM pair_attempts WHERE window_start < ?").bind(now - 86400).run();
+        await env.DB.prepare(
+          "INSERT INTO pair_attempts (ip_hash, window_start, attempts) VALUES (?, ?, 1) ON CONFLICT(ip_hash) DO UPDATE SET attempts = CASE WHEN pair_attempts.window_start < ? THEN 1 ELSE pair_attempts.attempts + 1 END, window_start = CASE WHEN pair_attempts.window_start < ? THEN ? ELSE pair_attempts.window_start END"
+        ).bind(ipHash, windowStart, windowStart, windowStart, windowStart).run();
+        const attemptRow = await env.DB.prepare("SELECT attempts FROM pair_attempts WHERE ip_hash = ?").bind(ipHash).first();
+        if (attemptRow && attemptRow.attempts > 10) return reply({ error: "Too many pairing attempts. Wait 10 minutes and try again." }, 429);
         const body = await readJson(request);
         if (typeof body.code !== "string" || !/^\d{8}$/.test(body.code)) return reply({ error: "Enter the 8-digit pairing code." }, 400);
         const codeHash = await hash(body.code);
