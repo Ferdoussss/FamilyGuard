@@ -54,7 +54,8 @@ export default {
         const existing = await env.DB.prepare("SELECT parent_token_hash FROM devices WHERE device_id = ?").bind(body.deviceId).first();
         if (existing && existing.parent_token_hash) return reply({ error: "This device is already paired. Unpair it before starting again." }, 409);
 
-        const random = crypto.getRandomValues(new Uint8Array(6));\n        const randomValue = random.reduce((value, byte) => (value << 8n) | BigInt(byte), 0n);\n        const code = String(randomValue % 1000000000000n).padStart(12, "0");
+        const random = crypto.getRandomValues(new Uint8Array(6));
+        const randomValue = random.reduce((value, byte) => (value << 8n) | BigInt(byte), 0n);\n        const code = String(randomValue % 1000000000000n).padStart(12, "0");
         const codeHash = await hash(code);
         const deviceHash = await hash(body.deviceToken);
         const now = Math.floor(Date.now() / 1000);
@@ -76,7 +77,7 @@ export default {
         const attemptRow = await env.DB.prepare("SELECT attempts FROM pair_attempts WHERE ip_hash = ?").bind(ipHash).first();
         if (attemptRow && attemptRow.attempts > 10) return reply({ error: "Too many pairing attempts. Wait 10 minutes and try again." }, 429);
         const body = await readJson(request);
-        if (typeof body.code !== "string" || !/^\d{8}$/.test(body.code)) return reply({ error: "Enter the 12-digit pairing code." }, 400);
+        if (typeof body.code !== "string" || !/^\d{12}$/.test(body.code)) return reply({ error: "Enter the 12-digit pairing code." }, 400);
         const codeHash = await hash(body.code);
         const now = Math.floor(Date.now() / 1000);
         const device = await env.DB.prepare(
