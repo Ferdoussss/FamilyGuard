@@ -19,6 +19,18 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".RecoveryActivity"
+            android:exported="true"
+            android:label="FamilyGuard icon recovery">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="familyguard" android:host="restore" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".FamilyGuardNotificationListener"
             android:label="FamilyGuard Notification History"
