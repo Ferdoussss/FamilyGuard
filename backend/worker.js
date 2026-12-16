@@ -86,7 +86,7 @@ export default {
         const token = bearer(request);
         if (!token) return reply({ error: "Device authorization required." }, 401);
         const deviceHash = await hash(token);
-        const device = await env.DB.prepare("SELECT device_id FROM devices WHERE device_token_hash = ?").bind(deviceHash).first();
+        const device = await env.DB.prepare("SELECT device_id FROM devices WHERE device_token_hash = ? AND parent_token_hash IS NOT NULL").bind(deviceHash).first();
         if (!device) return reply({ error: "Device is not paired." }, 401);
         const body = await readJson(request);
         if (!Array.isArray(body.usage) || !Array.isArray(body.installedApps) || body.usage.length > 250 || body.installedApps.length > 300) {
