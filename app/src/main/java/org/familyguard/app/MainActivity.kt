@@ -36,8 +36,8 @@ class MainActivity : android.app.Activity() {
     private lateinit var remoteStatus: TextView
     private val executor = Executors.newSingleThreadExecutor()
 
-    // Set this only after the Cloudflare Worker has been deployed and tested.
-    private val apiBaseUrl = ""
+    // Public HTTPS endpoint for the deployed FamilyGuard Worker.
+    private val apiBaseUrl = "https://familyguard-api.hedi-jamshid420.workers.dev"
 
     private val prefs by lazy {
         getSharedPreferences("familyguard_remote", Context.MODE_PRIVATE)
@@ -127,7 +127,7 @@ class MainActivity : android.app.Activity() {
     private fun refreshRemoteStatus() {
         val paired = prefs.getString("device_token", null) != null
         remoteStatus.text = if (paired) {
-            "Pairing approved on this phone. Reports are sent only when you tap Sync report now."
+            "Pairing has been started on this phone. Enter the one-time code in the parent dashboard. Reports are sent only when you tap Sync report now."
         } else {
             "Not paired. No information is being uploaded."
         }
@@ -137,7 +137,7 @@ class MainActivity : android.app.Activity() {
         if (apiBaseUrl.isBlank()) {
             AlertDialog.Builder(this)
                 .setTitle("Remote service not ready")
-                .setMessage("The remote server has not been deployed and tested yet. No data can be sent now. Your local usage report continues to work.")
+                .setMessage("The remote server is configured. Nothing is uploaded until the device user approves pairing and taps Sync report now. Your local usage report continues to work.")
                 .setPositiveButton("OK", null)
                 .show()
             return
@@ -156,7 +156,7 @@ class MainActivity : android.app.Activity() {
     private fun beginPairing() {
         val deviceId = prefs.getString("device_id", null) ?: UUID.randomUUID().toString()
         val deviceToken = prefs.getString("device_token", null) ?: (UUID.randomUUID().toString() + UUID.randomUUID().toString())
-        prefs.edit().putString("device_id", deviceId).putString("device_token", deviceToken).apply()
+        prefs.edit().putString("device_id", deviceId).apply()
         refreshRemoteStatus()
 
         executor.execute {
@@ -167,7 +167,9 @@ class MainActivity : android.app.Activity() {
                     .put("deviceToken", deviceToken)
                 val result = apiRequest("/api/pair/start", "POST", body, null)
                 val code = result.getString("pairingCode")
+                prefs.edit().putString("device_token", deviceToken).apply()
                 runOnUiThread {
+                    refreshRemoteStatus()
                     AlertDialog.Builder(this)
                         .setTitle("Pairing code")
                         .setMessage("Enter this one-time code in the FamilyGuard dashboard on the parent's iPhone:\n\n$code\n\nIt expires in 10 minutes. Keep this code private.")
