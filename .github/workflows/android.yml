@@ -3,6 +3,8 @@ name: Build FamilyGuard APK
 on:
   push:
     branches: [ "main", "feature/notification-history" ]
+  pull_request:
+    branches: [ "main" ]
   workflow_dispatch:
 
 permissions:
