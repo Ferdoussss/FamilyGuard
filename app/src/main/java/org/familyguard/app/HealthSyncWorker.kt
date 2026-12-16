@@ -11,6 +11,7 @@ import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 
 private const val FAMILYGUARD_API = "https://familyguard-api.hedi-jamshid420.workers.dev"
@@ -26,14 +27,17 @@ class HealthSyncWorker(context: Context, params: WorkerParameters) : Worker(cont
             if (!allowed) return Result.success()
             val manager = applicationContext.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
             val now = System.currentTimeMillis()
-            val start = java.util.Calendar.getInstance().apply {
+            // Use UTC consistently with the Stage 2 dashboard usage_date query.
+            val utc = TimeZone.getTimeZone("UTC")
+            val start = java.util.Calendar.getInstance(utc).apply {
                 set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
                 set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
             }.timeInMillis
             val stats = manager.queryAndAggregateUsageStats(start, now)?.values ?: emptyList()
             val used = stats.filter { it.packageName != applicationContext.packageName && it.totalTimeInForeground > 0L }
                 .sortedByDescending { it.totalTimeInForeground }.take(200)
-            val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+            val dateFormatter = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = utc }
+            val date = dateFormatter.format(Date())
             val usage = JSONArray()
             val snapshots = JSONArray()
             var totalMs = 0L
@@ -53,12 +57,14 @@ class HealthSyncWorker(context: Context, params: WorkerParameters) : Worker(cont
                 .put("totalMinutes", TimeUnit.MILLISECONDS.toMinutes(totalMs).coerceAtMost(1440))
                 .put("usage", usage).put("installedApps", JSONArray())
             request("/api/report", "POST", report, token)
-            prefs.edit().putBoolean("paired", true).putLong("last_sync", System.currentTimeMillis()).apply()
             try {
                 request("/api/usage", "POST", JSONObject().put("snapshots", snapshots), token)
             } catch (e: Exception) {
+                // A 404 means the currently deployed legacy Worker has not received Stage 2 yet.
                 if (e.message?.contains("(404)") != true) throw e
             }
+            // Update visible sync state only after all supported uploads have completed.
+            prefs.edit().putBoolean("paired", true).putLong("last_sync", System.currentTimeMillis()).apply()
             Result.success()
         } catch (_: Exception) {
             if (runAttemptCount < 3) Result.retry() else Result.failure()

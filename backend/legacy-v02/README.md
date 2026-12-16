@@ -40,3 +40,9 @@ The embedded dashboard JavaScript has a dedicated syntax-check step in `.github/
 The embedded dashboard can save a daily screen-time limit (UTC), app package allow/block rules, and website-domain allow/block rules through the authenticated Stage 2 API. It lists saved rules and lets the parent remove them. These settings are server-side policy records only: the current Android APK does not enforce them, and the website rules are not applied by Android. Do not treat a saved rule as an active restriction.
 
 The dashboard intentionally does not return precise stored location coordinates to the parent page. Geofence alert summaries can be displayed, but the current Android APK does not collect or upload location, so no real-time geofence monitoring is active.
+
+
+## Usage-day convention
+- Android app usage reports are grouped by UTC calendar day to match the Stage 2 API dashboard query.
+- The Android screen labels this explicitly as a UTC day; the UTC day boundary may differ from the phone's local midnight.
+- The app marks a sync successful only after the legacy report and any available Stage 2 usage upload complete. A 404 from the Stage 2 route is tolerated for compatibility with the currently deployed legacy Worker.
