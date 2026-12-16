@@ -30,3 +30,8 @@ This adapter is specifically for the deployed Worker schema inspected on 2026-12
 - Paired device: GET `/api/controls/device`; POST `/api/usage`; POST `/api/location`
 
 All requests use the existing `Authorization: Bearer <existing token>` header.
+
+## Parent dashboard Stage 2 view
+The embedded Worker dashboard now makes a read-only request to `GET /api/dashboard` after the parent has paired and authenticated. It displays the UTC-day Stage 2 usage total, configured daily limit, counts of saved app/web/place rules, and recent geofence transition alerts. It does not display precise location coordinates. If the Stage 2 migration/API is not available yet, the legacy usage report remains visible and the Stage 2 panel reports that it is unavailable.
+
+The embedded dashboard JavaScript has a dedicated syntax-check step in `.github/workflows/stage2-backend-tests.yml`. That new check has not yet been observed running on the latest commit.
