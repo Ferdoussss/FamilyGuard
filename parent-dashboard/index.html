@@ -57,7 +57,7 @@ function showPaired(paired) {
 }
 async function connect() {
   const code=$("pairCode").value.trim();
-  if(!/^\d{8}$/.test(code)){$("pairMsg").textContent="Enter all 12 digits.";return;}
+  if(!/^\d{12}$/.test(code)){$("pairMsg").textContent="Enter all 12 digits.";return;}
   $("pairBtn").disabled=true;$("pairMsg").textContent="Connecting securely…";
   try {
     const data=await call("/api/pair/claim",{method:"POST",body:JSON.stringify({code})});
