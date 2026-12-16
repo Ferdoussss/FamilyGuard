@@ -201,43 +201,51 @@ class NotificationCollector : NotificationListenerService() {
     }
 
     /** Visible, ongoing reminder that notification access is in use. */
-    private fun showStatusNotification() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
-        val manager = getSystemService(NotificationManager::class.java) ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(
-                NotificationChannel(
-                    CHANNEL_ID,
-                    "FamilyGuard status",
-                    NotificationManager.IMPORTANCE_LOW
-                ).apply {
-                    description = "Shows while FamilyGuard is sharing activity with the parent dashboard."
-                }
-            )
-        }
-        val open = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-        val notification = Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle("FamilyGuard is sharing activity")
-            .setContentText("Notification access is on. Tap to review or turn it off.")
-            .setSmallIcon(android.R.drawable.ic_menu_info_details)
-            .setOngoing(true)
-            .setContentIntent(open)
-            .build()
-        manager.notify(NOTICE_ID, notification)
-    }
+    private fun showStatusNotification() = showStatus(this)
 
     companion object {
         const val CHANNEL_ID = "familyguard_status"
         const val NOTICE_ID = 4101
+
+        /**
+         * Posted when the listener connects and again when the phone user switches the
+         * category on, so the reminder never depends on the listener rebinding first.
+         */
+        fun showStatus(context: android.content.Context) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                return
+            }
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                manager.createNotificationChannel(
+                    NotificationChannel(
+                        CHANNEL_ID,
+                        "FamilyGuard status",
+                        NotificationManager.IMPORTANCE_LOW
+                    ).apply {
+                        description =
+                            "Shows while FamilyGuard is sharing activity with the parent dashboard."
+                    }
+                )
+            }
+            val open = PendingIntent.getActivity(
+                context,
+                0,
+                Intent(context, MainActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            val notification = Notification.Builder(context, CHANNEL_ID)
+                .setContentTitle("FamilyGuard is sharing activity")
+                .setContentText("Notification access is on. Tap to review or turn it off.")
+                .setSmallIcon(android.R.drawable.ic_menu_info_details)
+                .setOngoing(true)
+                .setContentIntent(open)
+                .build()
+            manager.notify(NOTICE_ID, notification)
+        }
 
         fun cancelStatusNotification(context: android.content.Context) {
             val manager = context.getSystemService(NotificationManager::class.java)

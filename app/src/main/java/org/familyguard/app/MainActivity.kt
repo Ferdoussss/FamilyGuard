@@ -473,6 +473,9 @@ class MainActivity : Activity() {
 
     private fun enableCategory(category: String) {
         CollectorConsent.setEnabled(this, category, true)
+        if (category == CollectorConsent.NOTIFICATIONS) {
+            NotificationCollector.showStatus(this)
+        }
         EventScheduler.schedule(this)
         EventScheduler.enqueueNow(this)
         refreshSharing()
