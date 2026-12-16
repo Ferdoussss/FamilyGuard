@@ -16,6 +16,11 @@ android {
     }
 
     buildTypes {
+        // Keep test builds separate from the original FamilyGuard installation.
+        // This protects its app data while testing the consent-based icon feature.
+        debug {
+            applicationIdSuffix = ".safetytest"
+        }
         release {
             isMinifyEnabled = false
         }
