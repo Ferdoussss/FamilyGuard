@@ -37,14 +37,129 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        buildUi()
-        refresh()
-        if (isPaired()) SyncScheduler.schedule(this)
+
+        val decision = try {
+            SetupConsentStore.readDecision(this)
+        } catch (e: Exception) {
+            showSetupStorageError(e)
+            return
+        }
+
+        when (decision) {
+            null -> showFirstRunConsent()
+            true -> initializeApp()
+            false -> showSetupDeclined()
+        }
     }
 
     override fun onResume() {
         super.onResume()
         if (::status.isInitialized) refresh()
+    }
+
+    private fun showFirstRunConsent() {
+        // A clear first-run consent choice is required before FamilyGuard starts.
+        // The launcher icon remains visible regardless of the answer.
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Welcome to FamilyGuard")
+            .setMessage(
+                "FamilyGuard's launcher icon will remain visible on this device. " +
+                    "Do you agree to continue with the visible FamilyGuard setup? " +
+                    "Choosing NO declines setup."
+            )
+            .setCancelable(false)
+            .setPositiveButton("YES — Continue") { _, _ -> saveFirstRunChoice(true) }
+            .setNegativeButton("NO — Decline") { _, _ -> saveFirstRunChoice(false) }
+            .show()
+    }
+
+    private fun saveFirstRunChoice(accepted: Boolean) {
+        try {
+            SetupConsentStore.saveDecisionOnce(this, accepted)
+            if (accepted) {
+                initializeApp()
+            } else {
+                stopSharingAfterDecline()
+                showSetupDeclined()
+            }
+        } catch (e: Exception) {
+            showSetupStorageError(e)
+        }
+    }
+
+    /**
+     * Declining first-run setup must also stop any work left by an older installation.
+     * Cancel local sync immediately, then ask the server to revoke the old pairing.
+     * If the network request fails, the encrypted credential is retained, but no
+     * local periodic or one-time sync work remains scheduled.
+     */
+    private fun stopSharingAfterDecline() {
+        WorkManager.getInstance(this).cancelUniqueWork("familyguard-usage-sync")
+        WorkManager.getInstance(this).cancelUniqueWork("familyguard-usage-sync-now")
+        prefs.edit()
+            .remove("pairing_code")
+            .remove("last_sync")
+            .putBoolean("paired", false)
+            .apply()
+
+        val token = try {
+            DeviceCredentialStore.getToken(this)
+        } catch (_: Exception) {
+            null
+        }
+        if (!token.isNullOrBlank()) {
+            Thread {
+                try {
+                    request("/api/pair/revoke", "POST", JSONObject(), token)
+                    DeviceCredentialStore.clearToken(this)
+                } catch (_: Exception) {
+                    // Keep the encrypted credential for audit/recovery; local sync is already stopped.
+                }
+            }.start()
+        }
+    }
+
+    private fun showSetupDeclined() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(32), dp(24), dp(24))
+            setBackgroundColor(0xFFF4F7FC.toInt())
+        }
+        root.addView(label("FamilyGuard setup declined", 25f, true))
+        root.addView(space(12))
+        root.addView(label(
+            "You chose not to continue with setup. FamilyGuard has not started pairing or sharing usage information. Its launcher icon remains visible. To remove the app, use Android's normal app-uninstall controls.",
+            16f,
+            false
+        ))
+        root.addView(space(20))
+        root.addView(button("Close FamilyGuard", secondary = true) { finish() })
+        setContentView(root)
+    }
+
+    private fun showSetupStorageError(error: Exception) {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(32), dp(24), dp(24))
+            setBackgroundColor(0xFFF4F7FC.toInt())
+        }
+        root.addView(label("FamilyGuard could not verify setup", 24f, true))
+        root.addView(space(12))
+        root.addView(label(
+            "For safety, setup has stopped. Your saved choice was not changed. " +
+                "Please do not clear app data to bypass this check. Details: ${error.message}",
+            15f,
+            false
+        ))
+        root.addView(space(20))
+        root.addView(button("Close FamilyGuard", secondary = true) { finish() })
+        setContentView(root)
+    }
+
+    private fun initializeApp() {
+        buildUi()
+        refresh()
+        if (isPaired()) SyncScheduler.schedule(this)
     }
 
     private fun buildUi() {
@@ -96,7 +211,7 @@ class MainActivity : Activity() {
             "1. The phone user opens FamilyGuard.\n2. They choose Usage Access in Android Settings.\n3. They tap Start pairing and share the temporary code with the parent.\n4. The parent enters the code on the dashboard.\n\nWhen paired, usage summaries sync over the internet about every 6 hours. Android may delay background work to save battery. The phone user can disconnect at any time."
         ))
         root.addView(space(12))
-        root.addView(label("FamilyGuard • Version 1.5.0", 12f, false))
+        root.addView(label("FamilyGuard • Version 1.6.0", 12f, false))
     }
 
     private fun startPairing() {
