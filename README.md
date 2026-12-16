@@ -1,47 +1,50 @@
-# FamilyGuard — Version 1.0
+# FamilyGuard — Version 1.1
 
-A transparent, consent-based Android app-usage monitor prototype with a separate parent-dashboard demonstration.
+A transparent, consent-based Android app-usage and notification-history prototype.
 
 ## Included
 - Native Android app written in Kotlin.
-- Clear explanation of Android Usage Access and a button that opens its system settings.
-- Today's app-usage totals from Android UsageStatsManager.
+- Today's app-usage totals using Android UsageStatsManager.
 - A daily target reminder (not an enforced limit).
-- Responsive parent dashboard prototype with clearly labelled sample data.
+- Optional notification history using Android's official NotificationListenerService.
+- Notification history is stored locally on the Android device; no cloud connection or upload.
+- Notification text capture is OFF by default. When off, only app name and time are saved.
+- History is limited to the latest 200 records and can be cleared in the app.
+- Parent dashboard remains a demonstration with sample data only.
 - GitHub Actions workflow to compile a debug APK.
+
+## Important notification privacy
+Notification Access is a sensitive Android permission. The phone user must manually enable FamilyGuard in Android Settings and should be told what it collects. Android may expose private notification content through this permission. Keep the optional Save notification titles and text switch OFF unless that content is genuinely needed and the phone user agrees. Do not use this feature secretly or to collect passwords, verification codes, or private conversations without permission.
+
+Only notifications received after Notification Access is enabled can be recorded. Android apps can hide or limit notification content, so some records may contain only an app name and time. The app does not recover old notifications from before permission was granted.
 
 ## Not included yet
 - Remote parent/child synchronization, account system, pairing, or cloud database.
 - App blocking or enforcement of screen-time limits.
-- Location tracking, camera/microphone access, message reading, hidden monitoring, or bypasses.
+- Location tracking, camera/microphone access, hidden monitoring, or bypasses.
+- A real parent dashboard connection; its numbers are demo data only.
 
-The dashboard numbers are demo data, not reports from an actual phone.
-
-## Privacy
-Usage statistics stay on the Android device in this version. The app does not upload them. Usage Access is a sensitive special permission and must be granted manually by the device user in Android Settings. The app remains visible and explains what it does.
-
-The daily target is held in memory for this prototype. Uninstalling or clearing app data can remove local data. There is no backup or synchronization.
+## Storage and privacy
+Usage statistics and notification history stay on the Android device. Nothing is uploaded. Clearing FamilyGuard app data or uninstalling the app removes its local records. There is no cloud backup or synchronization. Android's Notification Access can be revoked at any time in system settings.
 
 ## Build the APK from an iPhone
 1. Open this private GitHub repository in Safari.
-2. Confirm the project files are present on the `main` branch.
-3. Open the **Actions** tab and select **Build FamilyGuard APK**.
-4. Wait for the workflow to finish successfully.
-5. Open the successful run and download the `FamilyGuard-debug-apk` artifact.
-6. Extract the downloaded ZIP. It contains `app-debug.apk`.
-7. Transfer the APK to your Android test phone and install it. Android may ask you to allow installation from the app used to open the APK.
+2. Open the Actions tab and select Build FamilyGuard APK.
+3. Wait for the workflow to finish successfully.
+4. Open the successful run and download the FamilyGuard-debug-apk artifact.
+5. Extract the ZIP. It contains app-debug.apk.
+6. Transfer the APK to your Android test phone and install it.
 
 GitHub Actions has usage limits on private repositories. Keep an eye on the account's included minutes. Do not enable paid usage or upgrade.
 
 ## Technical requirements
 - Android 8.0 (API 26) or later.
-- Usage Access must be granted manually.
+- Usage Access and Notification Access must be granted manually in Android Settings.
 - Debug APK is for testing/personal use, not a production release.
 - A future release APK should use a protected signing key stored only as GitHub Actions secrets. Never commit signing keys or passwords.
 
 ## Roadmap
-1. Build and verify local usage reporting on a real Android device.
-2. Design explicit parent/child pairing and authentication.
+1. Verify local usage and notification reporting on a real Android device.
+2. Design transparent parent/child pairing and authentication.
 3. Verify a remote backend's genuinely free limits, payment-method requirements, and availability in Afghanistan before integration.
-4. Add authenticated, encrypted report synchronization.
-5. Consider additional parental controls only where Android officially permits them and required permissions are knowingly granted.
+4. Add authenticated, encrypted report synchronization only after the privacy and zero-cost checks pass.
