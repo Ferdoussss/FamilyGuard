@@ -140,3 +140,26 @@ export async function uploadLocation(request,env){
   await env.DB.prepare('UPDATE devices SET last_seen_at=?,is_online=1 WHERE id=?').bind(now,ctx.device.id).run();
   return ok({stored:true,recordedAt,geofencesEvaluated:results.length});
 }
+
+
+export async function uploadUsage(request,env){
+  const ctx=await requireDevice(request,env); if(authError(ctx)) return ctx;
+  let body; try{body=await bodyJson(request)}catch{return fail('INVALID_BODY','Invalid or oversized JSON body',400)}
+  if(!Array.isArray(body.snapshots)||body.snapshots.length>200) return fail('INVALID_SNAPSHOTS','snapshots must be an array of at most 200 entries',400);
+  const seen=new Set();
+  for(const item of body.snapshots){
+    if(!item||!validPackage(item.packageName)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(item.date)||!Number.isInteger(item.foregroundMs)||item.foregroundMs<0||item.foregroundMs>86400000||(item.appName!==undefined&&(typeof item.appName!=='string'||item.appName.length>120))) return fail('INVALID_SNAPSHOT','Each snapshot needs date, packageName and foregroundMs from 0 to 86400000',400);
+    const parsed=new Date(item.date+'T00:00:00Z');
+    if(Number.isNaN(parsed.getTime())||parsed.toISOString().slice(0,10)!==item.date) return fail('INVALID_DATE','Snapshot date must be a real YYYY-MM-DD date',400);
+    const key=item.date+'|'+item.packageName;
+    if(seen.has(key)) return fail('DUPLICATE_SNAPSHOT','Each date/package pair may appear once',400);
+    seen.add(key);
+  }
+  const now=nowSec();
+  const statements=body.snapshots.map(item=>env.DB.prepare(`INSERT INTO usage_snapshots(id,device_id,date,package_name,app_name,foreground_ms,synced_at) VALUES(?,?,?,?,?,?,?)
+    ON CONFLICT(device_id,date,package_name) DO UPDATE SET app_name=excluded.app_name,foreground_ms=excluded.foreground_ms,synced_at=excluded.synced_at`)
+    .bind(randomId(),ctx.device.id,item.date,item.packageName,item.appName??null,item.foregroundMs,now));
+  if(statements.length) await env.DB.batch(statements);
+  await env.DB.prepare('UPDATE devices SET last_sync_at=?,last_seen_at=?,is_online=1 WHERE id=?').bind(now,now,ctx.device.id).run();
+  return ok({stored:body.snapshots.length,syncedAt:now});
+}
