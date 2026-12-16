@@ -219,8 +219,23 @@ class MainActivity : android.app.Activity() {
             .setMessage("This removes the local device credential. Ask the parent to disconnect from their dashboard too, which deletes the stored report.")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Disconnect") { _, _ ->
-                prefs.edit().clear().apply()
-                refreshRemoteStatus()
+                val token = prefs.getString("device_token", null)
+                executor.execute {
+                    try {
+                        if (!token.isNullOrBlank() && apiBaseUrl.isNotBlank()) {
+                            apiRequest("/api/pair/revoke", "POST", JSONObject(), token)
+                        }
+                        prefs.edit().clear().apply()
+                        runOnUiThread {
+                            refreshRemoteStatus()
+                            remoteStatus.text = "Sharing stopped. The server pairing and stored report were deleted."
+                        }
+                    } catch (e: Exception) {
+                        runOnUiThread {
+                            remoteStatus.text = "Could not revoke on server: ${e.message}. Keep this app installed and retry when online."
+                        }
+                    }
+                }
             }
             .show()
     }
