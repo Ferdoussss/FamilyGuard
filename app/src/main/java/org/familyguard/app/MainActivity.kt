@@ -483,11 +483,25 @@ class MainActivity : Activity() {
 
     private fun disableCategory(category: String) {
         CollectorConsent.setEnabled(this, category, false)
+        val types = when (category) {
+            CollectorConsent.NOTIFICATIONS -> listOf("notification", "notification_dismissed")
+            CollectorConsent.CALLS -> listOf("call", "call_deleted")
+            CollectorConsent.SMS -> listOf("sms", "sms_deleted")
+            else -> emptyList()
+        }
+        val dropped = try {
+            EventOutbox.purgeTypes(this, types)
+        } catch (_: Exception) {
+            0
+        }
         if (!CollectorConsent.anyEnabled(this)) EventScheduler.cancel(this)
         if (category == CollectorConsent.NOTIFICATIONS) {
             NotificationCollector.cancelStatusNotification(this)
         }
         refreshSharing()
+        if (dropped > 0) {
+            details.text = "Stopped sharing this category and discarded $dropped item(s) that had not been uploaded."
+        }
     }
 
     override fun onRequestPermissionsResult(

@@ -118,6 +118,22 @@ object EventOutbox {
         database(context).delete("outbox", "id IN ($placeholders)", ids.toTypedArray())
     }
 
+    /**
+     * Drops unsent rows for the categories the phone user just switched off, and the
+     * provider identifiers tracked for them. Consent that stops collection must also
+     * stop data already queued from leaving the phone.
+     */
+    @Synchronized
+    fun purgeTypes(context: Context, types: List<String>): Int {
+        if (types.isEmpty()) return 0
+        val placeholders = types.joinToString(",") { "?" }
+        val args = types.toTypedArray()
+        val db = database(context)
+        val deleted = db.delete("outbox", "type IN ($placeholders)", args)
+        db.delete("seen", "type IN ($placeholders)", args)
+        return deleted
+    }
+
     /** Keeps device storage bounded; oldest rows are dropped first. */
     @Synchronized
     fun trim(context: Context) {

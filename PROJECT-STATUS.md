@@ -68,12 +68,22 @@ Still excluded by design: stealth or hidden operation, icon hiding, keystroke ca
 - `EventSyncWorker.kt` — network-constrained 30-minute periodic upload plus an immediate run when a category is enabled.
 - `MainActivity.kt` — new "What this phone shares" section with per-category buttons, explicit confirmation dialogs, permission handling and a queued-item count. Disconnect and the declined-setup path both cancel event sync.
 
+### Hardening added after the first 1.7.0 pass
+- Switching a category off now purges that category's unsent queue rows and its tracked provider identifiers (`EventOutbox.purgeTypes`), so withdrawn consent is not defeated by items already waiting to upload.
+- The dashboard gained "Delete stored activity" (`DELETE /api/events`) with a confirmation prompt; verified in a browser against seeded data.
+- Ingest prunes expired rows for the sending device, keeping D1 bounded without a cron trigger.
+- One-time-code context now includes a bare "code", so "Your code is 448213" is redacted on both the phone and the server. Password-change and "login from ..." phrasings were added to the sign-in detector.
+- `app/src/test/java/org/familyguard/app/EventFiltersTest.kt` runs on the JVM with the same vectors as the Worker tests, and `.github/workflows/android.yml` now runs `testDebugUnitTest` before building the APK.
+
 ### Verification performed locally for 1.7.0
 - `gradle --no-daemon assembleDebug` with JDK 17, AGP 8.7.3, Kotlin 2.0.21, platform 35 and build-tools 35.0.0: BUILD SUCCESSFUL, APK produced (`org.familyguard.app`, versionCode 8, versionName 1.7.0) with the expected permissions and the listener service declared. Only deprecation warnings.
 - `backend`: `npm run check` passed; `npm test` passed 18 tests (7 Stage 2, 11 new event tests).
+- `gradle testDebugUnitTest`: 5/5 passed (redaction, ordinary numbers, sign-in detection, sensitive-app skipping).
 - `backend/legacy-v02/migration_test.py`: 8 tests passed against the legacy schema, including the new tables, per-device dedupe scoping and cascade deletion.
 - `wrangler dev` against a local D1 built from the legacy schema plus `0003` and `0004`: 32/32 HTTP checks passed, covering pairing, ingest, idempotent replay, unknown-type rejection, oversized batch rejection, every filter, stats, CSV export, pause on/off, authorization rules and delete.
 - The dashboard was loaded in a browser with seeded data; every tab, the sign-in tags, the "deleted on phone" tags, paging and the CSV download were exercised.
+- "Delete stored activity" was clicked in the browser against 32 seeded rows: the rows were removed from D1 and the panel returned to "No activity received yet".
+- Retention pruning was checked by inserting a row 100 days old directly into D1 and sending one fresh event: the stale row was deleted, the fresh one kept.
 
 ### Not verified for 1.7.0
 - No physical Android device was available. Notification-listener behaviour, call-log/SMS permissions, the permanent status notification, WorkManager timing and the first real upload from a phone are unverified.
@@ -151,7 +161,7 @@ Not yet verified individually on a real device: automatic/background sync timing
 5. If a genuinely free isolated staging environment is available, validate the integrated Worker and additive migration there. Never use production D1 as a test environment.
 6. Keep screen-time and app/web policies labelled as saved settings until Android-supported enforcement is separately designed, implemented and tested with explicit device-user consent.
 7. Install 1.7.0 on a real phone and verify each activity category end to end: consent dialog, permission prompt, permanent status notification, upload, dashboard display, and that switching a category off stops collection.
-8. Decide how long stored activity should be kept and add a retention job; the queue already trims itself, but D1 rows are kept until deleted.
+8. Confirm the 90-day retention window suits you; it is enforced on ingest and documented in the README.
 
 ## Deployment and release boundary
 

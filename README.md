@@ -21,6 +21,7 @@ A transparent, consent-based Android app-usage reporting and parental-controls p
 - Each category needs its own confirmation dialog, and the call-log and SMS categories also need the Android runtime permission. A permanent "FamilyGuard is sharing activity" notification appears while notification capture is on.
 - Banking, authenticator and password-manager apps are skipped. One-time codes are replaced on the phone and again on the server, so they are never stored.
 - Everything is written to an on-device queue first and uploaded in small batches, so a lost connection delays delivery instead of losing data.
+- Switching a category off also discards that category's queued-but-unsent items on the phone, so consent withdrawn mid-flight is honoured.
 
 ### Parent dashboard and backend
 - Parent can claim a pairing code.
@@ -68,7 +69,9 @@ Endpoints on the Worker:
 - `GET /api/events/stats` — counts by type and kind plus top apps by foreground time.
 - `GET /api/events/export.csv` — same filters, CSV download.
 - `GET`/`POST /api/events/pause` — read or change the pause switch.
-- `DELETE /api/events` — remove all stored activity for the paired device.
+- `DELETE /api/events` — remove all stored activity for the paired device. The dashboard exposes this as "Delete stored activity".
+
+Stored activity is kept for 90 days. Each ingest batch also clears that device's expired rows, so the database stays bounded without a scheduled job.
 
 ## Project structure
 
@@ -93,6 +96,12 @@ A debug APK can be built by GitHub Actions without installing Android Studio on 
 6. Transfer the APK to an Android test phone and install it.
 
 The APK is a debug/test build, not a production-signed release. GitHub Actions usage may be subject to account/repository limits. Do not enable paid usage or upgrade.
+
+## Tests
+
+- `cd backend && npm run check && npm test` — Worker syntax plus unit tests for validation, redaction and normalization.
+- `cd backend && python3 legacy-v02/migration_test.py` — migrations against the legacy schema, including cascade behaviour.
+- `gradle testDebugUnitTest` — JVM tests for the on-phone filters. They use the same vectors as the Worker tests so the two redaction rules cannot drift apart.
 
 ## Technical requirements
 

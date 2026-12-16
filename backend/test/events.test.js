@@ -6,6 +6,7 @@ const NOW = 1_800_000_000_000;
 
 test('one-time codes are redacted when the message is about a code', () => {
   assert.equal(redactOtp('Your OTP is 448213'), 'Your OTP is [code hidden]');
+  assert.equal(redactOtp('Your code is 448213'), 'Your code is [code hidden]');
   assert.equal(redactOtp('verification code 448-213'), 'verification code [code hidden]');
   assert.equal(redactOtp('2FA: 908172'), '2FA: [code hidden]');
   assert.equal(redactOtp('security code 12345678'), 'security code [code hidden]');

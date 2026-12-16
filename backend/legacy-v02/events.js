@@ -63,7 +63,7 @@ async function bodyOf(request) {
 /* --------------------------------------------------------------- redaction */
 
 const OTP_CONTEXT =
-  /(otp|one[-\s]?time|verification|security code|passcode|2fa|two[-\s]?factor|auth(?:entication)? code|login code|sign[-\s]?in code)/i;
+  /(otp|one[-\s]?time|verification|security code|passcode|2fa|two[-\s]?factor|auth(?:entication)? code|login code|sign[-\s]?in code|code)/i;
 
 /**
  * Removes one-time codes from stored text. A six-digit code sitting in a message
@@ -270,7 +270,13 @@ export async function handleEvents(request, env, url = new URL(request.url)) {
       );
     }
 
-    if (statements.length) await env.DB.batch(statements);
+    if (statements.length) {
+      await env.DB.batch(statements);
+      // Bounded storage without a cron trigger: each batch clears this device's expired rows.
+      await env.DB.prepare("DELETE FROM fg_events WHERE device_id = ? AND occurred_at_ms < ?")
+        .bind(device.device_id, nowMs - RETENTION_DAYS * 86400000)
+        .run();
+    }
     if (body.appVersion && typeof body.appVersion === "string") {
       await env.DB.prepare("UPDATE devices SET last_seen = ? WHERE device_id = ?")
         .bind(nowSec, device.device_id)

@@ -61,7 +61,7 @@ object EventFilters {
 
     private val OTP_CONTEXT = Regex(
         "(?i)(otp|one[-\\s]?time|verification|security code|passcode|2fa|two[-\\s]?factor|" +
-            "auth(?:entication)? code|login code|sign[-\\s]?in code)"
+            "auth(?:entication)? code|login code|sign[-\\s]?in code|code)"
     )
     private val SPACED_CODE = Regex("\\b\\d{3}[-\\s]\\d{3}\\b")
     private val CODE = Regex("\\b\\d{4,8}\\b")
@@ -73,9 +73,10 @@ object EventFilters {
     }
 
     private val LOGIN_ALERT = Regex(
-        "(?i)((new|unrecognized|unusual|unfamiliar)\\s+(sign[-\\s]?in|login|device))|" +
-            "(verification code)|(security alert)|(password (changed|reset))|" +
-            "(2fa|two[-\\s]?factor)|(sign[-\\s]?in attempt)"
+        "(?i)((new|unrecogni[sz]ed|unusual|unfamiliar)\\s+(sign[-\\s]?in|login|device|location))|" +
+            "(verification code)|(security alert)|" +
+            "(password\\s+(?:was\\s+|has\\s+been\\s+)?(?:changed|reset|updated))|" +
+            "(2fa|two[-\\s]?factor)|((sign[-\\s]?in|login)\\s+(attempt|alert|from))"
     )
 
     /** New sign-in and security notices. The code that may accompany them is still redacted. */
