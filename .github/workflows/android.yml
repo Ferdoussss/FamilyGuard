@@ -3,6 +3,8 @@ name: Build FamilyGuard APK
 on:
   push:
     branches: [ "main", "integration/stage2-android-v1.5", "fix/utc-usage-and-sync-state" ]
+  pull_request:
+    branches: [ "integration/stage2-android-v1.5" ]
   workflow_dispatch:
 
 permissions:
