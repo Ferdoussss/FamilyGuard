@@ -91,8 +91,8 @@ class MainActivity : Activity() {
         val deviceId = prefs.getString("device_id", null) ?: UUID.randomUUID().toString().also {
             prefs.edit().putString("device_id", it).apply()
         }
-        val token = prefs.getString("device_token", null) ?: randomToken().also {
-            prefs.edit().putString("device_token", it).apply()
+        val token = DeviceCredentialStore.getToken(this) ?: randomToken().also {
+            DeviceCredentialStore.saveToken(this, it)
         }
         details.text = "Requesting a one-time pairing code…"
         Thread {
@@ -107,14 +107,18 @@ class MainActivity : Activity() {
                     details.text = "Pairing code: $code\nGive this 12-digit code to the parent to enter on the FamilyGuard dashboard. It expires in 10 minutes. Pairing is not complete until the parent claims it."
                 }
             } catch (e: Exception) {
-                prefs.edit().remove("device_token").apply()
+                DeviceCredentialStore.clearToken(this)
                 runOnUiThread { details.text = "Could not start pairing: ${e.message}" }
             }
         }.start()
     }
 
     private fun disconnect() {
-        if (prefs.getString("device_token", null).isNullOrBlank()) {
+        val token = try { DeviceCredentialStore.getToken(this) } catch (e: Exception) {
+            details.text = "Saved device credential could not be unlocked: ${e.message}"
+            return
+        }
+        if (token.isNullOrBlank()) {
             details.text = "This phone has no active pairing."
             return
         }
@@ -126,10 +130,11 @@ class MainActivity : Activity() {
                 Thread {
                     try {
                         // Do not clear local credentials until the server confirms revocation.
-                        request("/api/pair/revoke", "POST", JSONObject(), prefs.getString("device_token", null))
+                        request("/api/pair/revoke", "POST", JSONObject(), token)
                         WorkManager.getInstance(this).cancelUniqueWork("familyguard-usage-sync")
                         WorkManager.getInstance(this).cancelUniqueWork("familyguard-usage-sync-now")
-                        prefs.edit().remove("device_token").remove("pairing_code")
+                        DeviceCredentialStore.clearToken(this)
+                        prefs.edit().remove("pairing_code")
                             .remove("last_sync").putBoolean("paired", false).apply()
                         runOnUiThread {
                             details.text = "Disconnected. The server confirmed removal and automatic sharing is stopped."
