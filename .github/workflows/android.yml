@@ -3,6 +3,8 @@ name: Build FamilyGuard APK
 on:
   push:
     branches: [ "main", "feature/remote-parent-dashboard" ]
+  pull_request:
+    branches: [ "main" ]
   workflow_dispatch:
 
 permissions:
