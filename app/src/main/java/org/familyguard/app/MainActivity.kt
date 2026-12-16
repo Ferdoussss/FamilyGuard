@@ -42,7 +42,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         buildUi()
         refresh()
-        if (isPaired()) scheduleSync()
+        if (isPaired()) SyncScheduler.schedule(this)
     }
 
     override fun onResume() {
@@ -134,16 +134,6 @@ class MainActivity : Activity() {
     }
 
     private fun refresh() {
-        val token = prefs.getString("device_token", null)
-        if (!token.isNullOrBlank() && !prefs.getBoolean("paired", false)) {
-            Thread {
-                try {
-                    request("/api/controls/device", "GET", JSONObject(), token)
-                    prefs.edit().putBoolean("paired", true).apply()
-                    runOnUiThread { refresh() }
-                } catch (_: Exception) { }
-            }.start()
-        }
         val pendingCode = prefs.getString("pairing_code", null)
         if (!prefs.getBoolean("paired", false) && !pendingCode.isNullOrBlank()) {
             details.text = "Pairing code: $pendingCode\\nEnter it on the parent dashboard. It expires in 10 minutes."
