@@ -26,3 +26,8 @@ This adapter is specifically for the deployed Worker schema inspected on 2026-12
 - Paired device: GET `/api/controls/device`; POST `/api/usage`; POST `/api/location`
 
 All requests use the existing `Authorization: Bearer <existing token>` header.
+
+## Usage-day convention
+- Android app usage reports are grouped by UTC calendar day to match the Stage 2 API dashboard query.
+- The Android screen labels this explicitly as a UTC day; the UTC day boundary may differ from the phone's local midnight.
+- The app marks a sync successful only after the legacy report and any available Stage 2 usage upload complete. A 404 from the Stage 2 route is tolerated for compatibility with the currently deployed legacy Worker.
