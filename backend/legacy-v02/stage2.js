@@ -149,8 +149,9 @@ export async function handleStage2(request, env, url = new URL(request.url)) {
         !Number.isFinite(b.longitude) || b.longitude < -180 || b.longitude > 180 ||
         (b.accuracyMeters !== undefined && (!Number.isFinite(b.accuracyMeters) || b.accuracyMeters < 0 || b.accuracyMeters > 10000))) return fail("Invalid location coordinates or accuracy.");
     const now = nowSec(), recordedAt = Number.isInteger(b.recordedAt) ? Math.min(b.recordedAt,now+60) : now;
-    await env.DB.prepare("INSERT INTO fg_device_locations(device_id,latitude,longitude,accuracy_m,recorded_at) VALUES(?,?,?,?,?) ON CONFLICT(device_id) DO UPDATE SET latitude=excluded.latitude,longitude=excluded.longitude,accuracy_m=excluded.accuracy_m,recorded_at=excluded.recorded_at WHERE excluded.recorded_at>=fg_device_locations.recorded_at")
+    const locationWrite = await env.DB.prepare("INSERT INTO fg_device_locations(device_id,latitude,longitude,accuracy_m,recorded_at) VALUES(?,?,?,?,?) ON CONFLICT(device_id) DO UPDATE SET latitude=excluded.latitude,longitude=excluded.longitude,accuracy_m=excluded.accuracy_m,recorded_at=excluded.recorded_at WHERE excluded.recorded_at>=fg_device_locations.recorded_at")
       .bind(device.device_id,b.latitude,b.longitude,b.accuracyMeters ?? null,recordedAt).run();
+    if (locationWrite.meta?.changes === 0) return json({ ok: true, stored: false, stale: true, recordedAt, geofencesEvaluated: 0 });
     const fences = await env.DB.prepare("SELECT id,name,latitude,longitude,radius_m FROM fg_geofences WHERE device_id=? AND enabled=1").bind(device.device_id).all();
     for (const fence of fences.results || []) {
       const inside = distanceMeters(b.latitude,b.longitude,fence.latitude,fence.longitude) <= fence.radius_m ? 1 : 0;
