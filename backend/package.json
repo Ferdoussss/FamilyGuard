@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.js",
-    "check": "node --check src/policies.js && node --check src/handlers/controls.js && node --check src/handlers/dashboard.js && node --check legacy-v02/stage2.js && node --check legacy-v02/worker-integrated.js"
+    "check": "node --check src/policies.js && node --check src/handlers/controls.js && node --check src/handlers/dashboard.js && node --check legacy-v02/stage2.js && node --check legacy-v02/events.js && node --check legacy-v02/worker-integrated.js"
   },
   "devDependencies": {
     "wrangler": "3.114.15"

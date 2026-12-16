@@ -1,16 +1,18 @@
 # FamilyGuard — Project Status
 
-Updated: 2026-12-17
+Updated: 2026-12-17 (version 1.7.0)
 
 ## Goal and safety boundary
 
 FamilyGuard is a transparent, consent-based Android app-usage reporting and parental-controls project. The Android user must open the visible app, review its explanation, grant Usage Access in Android Settings, and explicitly start pairing. A parent must claim the temporary pairing code.
 
-Excluded by design: stealth or hidden operation, private message or notification contents, contacts, calls, passwords, private account logins, deleted-data recovery, live screen mirroring, camera/microphone capture, and bypassing Android consent controls.
+Version 1.7.0 adds optional notification, call-log and SMS reporting. Each category is off by default, needs its own confirmation dialog on the phone, needs the matching Android permission, and can be switched off again by the phone user at any time. The parent dashboard can pause everything but cannot switch a category on remotely.
+
+Still excluded by design: stealth or hidden operation, icon hiding, keystroke capture, screen recording or mirroring, camera/microphone capture, contacts and calendar harvesting, location tracking, app passwords, app-private databases (for example a chat app's own message store), and bypassing Android consent controls. "Deleted data" is limited to items FamilyGuard had already captured and later noticed missing; nothing is recovered from an app's private storage.
 
 ## Current architecture
 
-- Android: Kotlin app, application ID `org.familyguard.app`, version 1.6.1 / versionCode 7, minimum Android API 26.
+- Android: Kotlin app, application ID `org.familyguard.app`, version 1.7.0 / versionCode 8, minimum Android API 26.
 - Usage reporting: Android UsageStats after the device user grants Usage Access and completes parent pairing.
 - Sync: manual sync plus WorkManager network-constrained periodic work approximately every 6 hours; Android may defer background execution.
 - API: Cloudflare Worker `familyguard-api`; legacy bearer-token pairing/report routes remain compatible.
@@ -47,6 +49,36 @@ Excluded by design: stealth or hidden operation, private message or notification
 - The parent dashboard labels the installed-app inventory as “Not collected” and explains that Refresh reloads the latest report already received; newer usage must be sent from Android using Sync usage now.
 - First launch now requires a clear YES/NO setup decision. The app states that its launcher icon always remains visible. YES continues to the normal setup; NO declines setup and stops usage sharing. The decision is encrypted with an Android Keystore AES-GCM key and saved once for the installation; there is no in-app control to change it. This choice does not hide, rename or otherwise conceal the app.
 
+## Version 1.7.0 activity categories
+
+### Backend
+- `backend/legacy-v02/0004_legacy_v02_events.sql` adds `fg_events` and `fg_device_settings` to the legacy schema. Nothing existing is altered; both tables cascade from `devices`.
+- `backend/legacy-v02/events.js` validates every event, re-applies one-time-code redaction server-side, and exposes ingest, query, stats, CSV export, pause and delete routes. `worker-integrated.js` imports it and routes `/api/events*` before the Stage 2 adapter.
+- Idempotency: `UNIQUE(device_id, dedupe_key)` with an upsert, so a retried batch cannot create duplicates.
+- `sourceDeleted` is computed at read time by matching a notification, call or SMS against a stored dismissal or deletion event for the same `ref`.
+- The dashboard gained a Device activity section with tabs (all, notifications, chat apps, SMS, calls, sign-in alerts, deleted on phone), search, paging, CSV download and a pause switch.
+
+### Android
+- `EventOutbox.kt` — durable SQLite queue, provider cursors and a 30-day identifier window used for deletion detection.
+- `CollectorConsent.kt` — per-category consent, default off, readable by every collector before it touches a provider.
+- `EventFilters.kt` — sensitive-app blocklist (banking, authenticator, password manager) and on-phone one-time-code redaction.
+- `NotificationCollector.kt` — `NotificationListenerService`; captures title, text, sender from `EXTRA_MESSAGES`/`EXTRA_PEOPLE`, category, sign-in flag and dismissals, and reconciles notifications removed while the listener was not running. It posts a permanent, low-priority "sharing activity" notification while enabled.
+- `CallLogCollector.kt`, `SmsCollector.kt` — incremental, bounded reads with deletion detection; SMS drafts are skipped.
+- `EventUploader.kt` — 40-event batches, deletes a row only after the server accepts it, keeps the queue when paused or offline.
+- `EventSyncWorker.kt` — network-constrained 30-minute periodic upload plus an immediate run when a category is enabled.
+- `MainActivity.kt` — new "What this phone shares" section with per-category buttons, explicit confirmation dialogs, permission handling and a queued-item count. Disconnect and the declined-setup path both cancel event sync.
+
+### Verification performed locally for 1.7.0
+- `gradle --no-daemon assembleDebug` with JDK 17, AGP 8.7.3, Kotlin 2.0.21, platform 35 and build-tools 35.0.0: BUILD SUCCESSFUL, APK produced (`org.familyguard.app`, versionCode 8, versionName 1.7.0) with the expected permissions and the listener service declared. Only deprecation warnings.
+- `backend`: `npm run check` passed; `npm test` passed 18 tests (7 Stage 2, 11 new event tests).
+- `backend/legacy-v02/migration_test.py`: 8 tests passed against the legacy schema, including the new tables, per-device dedupe scoping and cascade deletion.
+- `wrangler dev` against a local D1 built from the legacy schema plus `0003` and `0004`: 32/32 HTTP checks passed, covering pairing, ingest, idempotent replay, unknown-type rejection, oversized batch rejection, every filter, stats, CSV export, pause on/off, authorization rules and delete.
+- The dashboard was loaded in a browser with seeded data; every tab, the sign-in tags, the "deleted on phone" tags, paging and the CSV download were exercised.
+
+### Not verified for 1.7.0
+- No physical Android device was available. Notification-listener behaviour, call-log/SMS permissions, the permanent status notification, WorkManager timing and the first real upload from a phone are unverified.
+- The migration and Worker have not been applied to production or staging.
+
 ## First-run consent implementation (merged PR #15)
 
 - Added `SetupConsentStore.kt`, which encrypts the accepted/declined setup decision using AES-GCM and a dedicated Android Keystore key alias.
@@ -76,7 +108,9 @@ Not yet verified individually on a real device: automatic/background sync timing
 - Screen-time limits and app/web rules are server-side configuration only. Android does NOT enforce them. Do not describe them as active blocking or device restrictions.
 - Android does not request location permission or upload location. Geofence storage exists, but live geofence monitoring is not active in the Android app.
 - Alerts are stored and shown in the dashboard; push delivery is not implemented.
-- The app does not collect system notifications, message contents, contacts, call logs, passwords, camera/microphone data or installed-app lists.
+- The app does not collect contacts, calendar data, passwords, camera/microphone data, location or installed-app lists. Notification, call-log and SMS capture exist only as opt-in categories (see above) and only while the phone user keeps them enabled.
+- Activity capture is best-effort. A notification that arrives while the listener is unbound, or an SMS deleted before the first sync, is not recoverable.
+- One-time codes are redacted on the phone and again on the server, but the redaction is pattern-based. A code that a sender phrases unusually could still be stored.
 - Parent dashboard bearer token remains in browser localStorage. Use only a private, trusted browser/device; clearing browser storage may require re-pairing.
 - Usage reports leave the Android phone and are sent to the configured Cloudflare Worker, then stored in D1. No analytics or advertising were added.
 - The configured Worker URL may be inaccessible from some networks or locations. The owner has successfully opened the dashboard and completed manual sync from their current network.
@@ -116,6 +150,8 @@ Not yet verified individually on a real device: automatic/background sync timing
 4. Test behavior after a temporary network interruption and app/device restart.
 5. If a genuinely free isolated staging environment is available, validate the integrated Worker and additive migration there. Never use production D1 as a test environment.
 6. Keep screen-time and app/web policies labelled as saved settings until Android-supported enforcement is separately designed, implemented and tested with explicit device-user consent.
+7. Install 1.7.0 on a real phone and verify each activity category end to end: consent dialog, permission prompt, permanent status notification, upload, dashboard display, and that switching a category off stops collection.
+8. Decide how long stored activity should be kept and add a retention job; the queue already trims itself, but D1 rows are kept until deleted.
 
 ## Deployment and release boundary
 

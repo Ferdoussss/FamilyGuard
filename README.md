@@ -14,9 +14,18 @@ A transparent, consent-based Android app-usage reporting and parental-controls p
 - Schedules network-constrained background sync approximately every 6 hours. Android may defer background work.
 - Stores the device bearer token encrypted with an Android Keystore key.
 
+### Optional activity categories (each one off until the phone user turns it on)
+- **Notifications**, including chat-app sender and message text, and a record when a notification is removed.
+- **Call log**: number, saved contact name, call type and duration, plus entries removed from the phone.
+- **SMS**: text, address, sent or received, plus messages removed from the phone.
+- Each category needs its own confirmation dialog, and the call-log and SMS categories also need the Android runtime permission. A permanent "FamilyGuard is sharing activity" notification appears while notification capture is on.
+- Banking, authenticator and password-manager apps are skipped. One-time codes are replaced on the phone and again on the server, so they are never stored.
+- Everything is written to an on-device queue first and uploaded in small batches, so a lost connection delays delivery instead of losing data.
+
 ### Parent dashboard and backend
 - Parent can claim a pairing code.
 - Dashboard can display usage summaries and save daily screen-time, app-package and website-domain rules.
+- Device activity view with tabs for notifications, chat apps, SMS, calls, sign-in alerts and items deleted on the phone, plus search, paging, CSV export and a pause switch.
 - Stage 2 backend supports geofence and alert data structures, but location collection is not enabled in the Android app.
 
 ## Important limitations
@@ -24,23 +33,50 @@ A transparent, consent-based Android app-usage reporting and parental-controls p
 - Saved screen-time, app and website rules are configuration only. Android-side enforcement/blocking is NOT implemented.
 - Geofence storage exists in the backend, but the Android app does not request location permission or upload location.
 - Push notifications/alerts are not implemented.
-- Sync is not guaranteed to run exactly every 6 hours; Android battery and network policies can delay it.
+- Sync is not guaranteed to run exactly on schedule; Android battery and network policies can delay it.
+- Notification, call-log and SMS capture depend on permissions the phone user can revoke at any time, and on Android delivering the data. Revoking a permission stops collection without warning the parent.
+- "Deleted on phone" means FamilyGuard saw the item before it disappeared and noticed the gap at the next sync. An item deleted before FamilyGuard ever saw it cannot be recovered, and nothing is recovered from an app's private database.
+- Reading SMS and call logs uses permissions Google restricts for Play Store distribution. This build is for personal, sideloaded use only.
 - Parent dashboard authentication currently uses a bearer token in browser localStorage. Use only a private, trusted browser/device.
 - This is not a production-ready release. A real Android device is required to verify permissions, pairing, token migration, sync and disconnect before relying on it.
 
 ## Privacy and consent
 
-FamilyGuard is designed to remain visible. The device user must open the app, grant Usage Access in Android Settings, and explicitly start pairing. The parent must claim the one-time code before usage reports are shared.
+FamilyGuard is designed to remain visible. The device user must open the app, grant Usage Access in Android Settings, and explicitly start pairing. The parent must claim the one-time code before anything is shared.
 
-The app does not collect private message contents, system notification contents, contacts, call logs, passwords, camera/microphone data, deleted data or location. It does not hide itself or bypass Android consent controls.
+The optional categories work the same way: each one is off by default, each one has its own confirmation dialog that states exactly what will be stored, and each one can be switched off again from the phone at any time. The parent dashboard can pause everything, but it cannot switch a category on remotely. There is no icon hiding, no stealth mode and no way to enable a category without the phone user's action.
 
-Usage reports leave the Android phone and are sent to the configured Cloudflare Worker, then stored in the connected D1 database. No advertising or analytics have been added.
+The app does not collect keystrokes, screen recordings, photos, contacts, calendars, location, app passwords or app-private databases. It does not bypass Android consent controls. One-time codes are replaced before an event leaves the phone.
+
+Stored activity leaves the Android phone and is sent to the configured Cloudflare Worker, then stored in the connected D1 database, where the parent token holder can read and delete it. No advertising or analytics have been added.
+
+## Activity data model
+
+| Event type | Source | Notes |
+| --- | --- | --- |
+| `notification` | Notification listener | app, title, text, sender, category, sign-in flag |
+| `notification_dismissed` | Notification listener | recorded when the phone user removes a notification |
+| `call` / `call_deleted` | Call log provider | number, name, type, duration |
+| `sms` / `sms_deleted` | SMS provider | address, body, direction |
+| `app_usage` | UsageStats | package, label, foreground time, UTC day |
+| `device_status` | reserved | battery and screen state, not currently sent |
+
+Endpoints on the Worker:
+
+- `POST /api/events` — device bearer token, batches of up to 50 events, idempotent per `(device, dedupe)`.
+- `GET /api/events` — parent bearer token; filters `type`, `kind`, `login`, `q`, `from`, `to`, `limit`, `offset`.
+- `GET /api/events/stats` — counts by type and kind plus top apps by foreground time.
+- `GET /api/events/export.csv` — same filters, CSV download.
+- `GET`/`POST /api/events/pause` — read or change the pause switch.
+- `DELETE /api/events` — remove all stored activity for the paired device.
 
 ## Project structure
 
 - `app/` — Android Kotlin application.
 - `backend/legacy-v02/` — integrated Worker candidate and Stage 2 adapter for the existing legacy production schema.
 - `backend/legacy-v02/0003_legacy_v02_stage2.sql` — additive Stage 2 migration for that legacy schema.
+- `backend/legacy-v02/0004_legacy_v02_events.sql` — additive activity-event migration (`fg_events`, `fg_device_settings`).
+- `backend/legacy-v02/events.js` — event validation, redaction, ingest, query, stats, CSV and pause routes.
 - `parent-dashboard/` — standalone visual prototype; the live dashboard is served by the Worker.
 - `PROJECT-STATUS.md` — current implementation, safety boundaries, verification history and remaining work.
 - `.github/workflows/` — build and backend workflows.
@@ -63,6 +99,7 @@ The APK is a debug/test build, not a production-signed release. GitHub Actions u
 - Android 8.0 (API 26) or later.
 - Internet connection for pairing and cloud sync.
 - Usage Access granted manually by the device user.
+- Optional: Notification access, Call-log permission and SMS permission, each granted by the device user.
 - Parent dashboard access to the configured Cloudflare Worker.
 
 ## Deployment safety
@@ -77,8 +114,8 @@ No billing, paid API, paid hosting plan or payment method should be enabled for 
 
 ## Roadmap
 
-1. Build and verify the current Android source on a real test device.
+1. Build and verify the current Android source on a real test device, including each activity category.
 2. Verify Cloudflare access and free-plan status without enabling billing.
-3. Validate the additive migration and Worker in isolated free staging, if available.
+3. Apply `0003` and `0004` and validate the Worker in isolated free staging, if available.
 4. Only then consider production rollout with separate approval.
 5. Design any future Android enforcement only through officially supported mechanisms and explicit, visible device-user consent.

@@ -18,10 +18,11 @@ The current Stage 2 PR preserves the deployed legacy Worker design:
 - Adapter: `backend/legacy-v02/stage2.js`
 - Integrated Worker candidate: `backend/legacy-v02/worker-integrated.js`
 - Additive migration: `backend/legacy-v02/0003_legacy_v02_stage2.sql`
+- Activity-event migration: `backend/legacy-v02/0004_legacy_v02_events.sql` (adds `fg_events` and `fg_device_settings`, both cascading from `devices`; apply after `0003`)
 - Migration compatibility tests: `backend/legacy-v02/migration_test.py`
 - API validation tests: `backend/legacy-v02/stage2.test.mjs`
 
-The migration was executed against an in-memory SQLite database using the inspected legacy `devices` schema. Tests cover creation of all eight Stage 2 tables, preservation of an existing report, rejection of orphan child rows, and cascade deletion. The deployed production schema itself was inspected read-only; no production migration or Worker deployment has occurred.
+The migrations were executed against an in-memory SQLite database using the inspected legacy `devices` schema. Tests cover creation of all eight Stage 2 tables, preservation of an existing report, rejection of orphan child rows, cascade deletion, the two activity-event tables, per-device dedupe scoping and cascade deletion of activity rows. The deployed production schema itself was inspected read-only; no production migration or Worker deployment has occurred.
 
 ## Required before production rollout
 
@@ -43,4 +44,5 @@ The GitHub Actions workflow is configured so a merge or push to `main` runs test
 - Android location permission, visible sharing controls, and location reporting are not implemented.
 - Geofence transition alerts are stored and returned by the dashboard API; push delivery and a dashboard alerts interface are not implemented.
 - Real-device verification is unavailable while no Android test phone is available.
-- No hidden monitoring, message-content collection, contact/call harvesting, stealth mode, or screen mirroring is part of this implementation.
+- Notification, call-log and SMS collection exist only as per-category, phone-user-controlled opt-ins added in 1.7.0. They are off by default, each needs a confirmation dialog plus the matching Android permission, and the phone user can switch them off at any time. Banking, authenticator and password-manager apps are skipped and one-time codes are redacted on both the phone and the server.
+- No hidden monitoring, contact harvesting, stealth mode, icon hiding, keystroke capture or screen mirroring is part of this implementation.
