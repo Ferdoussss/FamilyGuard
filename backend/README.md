@@ -22,9 +22,9 @@ No messages, contacts, passwords, photos, camera, microphone, precise location o
 
 ## Deployment status
 
-Not deployed. The API requires a Cloudflare Worker and a D1 database binding named `DB`. The dashboard is served through the Worker static-assets binding named `ASSETS`. `wrangler.jsonc` contains the deployment configuration and points to the existing `family_guard` database. The database schema is in `schema.sql`.
+Deployed on the Cloudflare Workers Free plan at `https://familyguard-api.hedi-jamshid420.workers.dev`. The Worker serves the parent dashboard at `/` and the health endpoint at `/api/health`. Its D1 binding is named `DB` and points to the existing `family_guard` database. `wrangler.jsonc` records the deployment configuration and the database schema is in `schema.sql`.
 
-Do not create the database, deploy the Worker, or send any device reports until the owner explicitly approves cloud storage of the child's app-usage and installed-app data. Use the Workers Free plan only; never enable paid usage or billing.
+The API and dashboard have been deployed and checked. No Android device has been paired and no device report has been uploaded yet. Keep testing on an explicitly consenting test phone first. Do not enable paid usage or billing.
 
 ## Security notes before deployment
 
