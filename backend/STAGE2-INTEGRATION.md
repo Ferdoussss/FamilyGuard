@@ -34,6 +34,7 @@ if (method === 'GET' && childDash) return dashboardH.dashboard(request, env, chi
 
 if (method === 'GET' && path === '/api/v1/device/me/policies') return controlsH.devicePolicies(request, env);
 if (method === 'POST' && path === '/api/v1/device/me/location') return controlsH.uploadLocation(request, env);
+if (method === 'POST' && path === '/api/v1/device/me/usage') return controlsH.uploadUsage(request, env);
 ```
 
 ## Apply migration
@@ -57,6 +58,7 @@ Use the actual database binding/name from the deployed Stage 1 `wrangler.toml`; 
 - Parent: `GET /api/v1/dashboard` or `GET /api/v1/dashboard/children/:childId`
 - Child device: `GET /api/v1/device/me/policies`
 - Child device: `POST /api/v1/device/me/location`
+- Child device: `POST /api/v1/device/me/usage`
 
 Location upload is an explicit device API. The Android app must request foreground location permission and show a clear, visible location-sharing state before calling it. No background location service is implemented here.
 
