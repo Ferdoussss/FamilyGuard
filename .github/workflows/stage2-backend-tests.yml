@@ -27,3 +27,5 @@ jobs:
         run: |
           cp backend/legacy-v02/stage2.js /tmp/stage2.mjs
           node --test backend/legacy-v02/stage2.test.mjs
+      - name: Run additive migration compatibility tests
+        run: python3 backend/legacy-v02/migration_test.py
