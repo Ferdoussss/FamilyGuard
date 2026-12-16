@@ -1,0 +1,13 @@
+{
+  "name": "familyguard-stage2",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "check": "node --check src/policies.js && node --check src/handlers/controls.js && node --check src/handlers/dashboard.js"
+  },
+  "devDependencies": {
+    "wrangler": "3.114.15"
+  }
+}
