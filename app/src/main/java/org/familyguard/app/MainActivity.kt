@@ -2,10 +2,12 @@ package org.familyguard.app
 
 import android.app.Activity
 import android.app.AppOpsManager
-import android.app.usage.UsageStats
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
@@ -13,21 +15,14 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import androidx.work.Constraints
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.NetworkType
-import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.SecureRandom
 import java.text.DateFormat
-import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
-import java.util.Locale
 import java.util.TimeZone
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -54,33 +49,53 @@ class MainActivity : Activity() {
     private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(28), dp(20), dp(28))
-            setBackgroundColor(0xFFF3F6FC.toInt())
+            setPadding(dp(20), dp(24), dp(20), dp(28))
+            setBackgroundColor(0xFFF4F7FC.toInt())
         }
-        val scroll = ScrollView(this).apply { addView(root) }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(root, ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT,
+                ScrollView.LayoutParams.WRAP_CONTENT
+            ))
+        }
         setContentView(scroll)
+
         root.addView(label("FamilyGuard", 30f, true))
-        root.addView(label("Transparent family safety • Version 1.5.0", 14f, false))
-        root.addView(space(14))
-        root.addView(card("Privacy and consent",
-            "App-usage summaries and app names are shared with the parent dashboard only after the phone user chooses Start pairing and the parent claims the one-time code. No messages, notification contents, contacts, calls, photos, passwords, or location are collected."))
-        root.addView(space(16))
-        status = label("", 15f, true)
-        root.addView(status)
+        root.addView(label("Family safety and screen-time insights", 15f, false))
+        root.addView(space(18))
+        root.addView(card(
+            "Your privacy comes first",
+            "This app shares app-usage summaries only after the phone user starts pairing and the parent claims the one-time code. It does not collect message or notification contents, contacts, calls, photos, passwords, or location."
+        ))
+        root.addView(space(18))
+
+        root.addView(sectionTitle("Device permission"))
+        status = label("Checking Usage Access…", 15f, true)
+        root.addView(card("Usage Access and today's activity", status))
         root.addView(button("Open Usage Access settings") {
             startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
         })
-        root.addView(button("Refresh today's usage (UTC day)") { refresh() })
-        root.addView(space(12))
-        root.addView(label("Parent connection", 20f, true))
-        details = label("Not paired. No information is being uploaded.", 14f, false)
-        root.addView(details)
-        root.addView(button("Start pairing (share usage with parent)") { startPairing() })
+        root.addView(button("Refresh today's usage (UTC)") { refresh() })
+
+        root.addView(space(20))
+        root.addView(sectionTitle("Parent connection"))
+        details = label("Not paired. No information is being uploaded.", 14f, false).apply {
+            setTextIsSelectable(true)
+        }
+        root.addView(card("Pairing and sync status", details))
+        root.addView(button("Start pairing — share usage with parent") { startPairing() })
         root.addView(button("Sync usage now") { SyncScheduler.enqueueNow(this) })
-        root.addView(button("Disconnect this phone") { disconnect() })
+        root.addView(button("Disconnect this phone", secondary = true) { disconnect() })
+
+        root.addView(space(20))
+        root.addView(sectionTitle("How usage sharing works"))
+        root.addView(card(
+            "On this phone",
+            "1. The phone user opens FamilyGuard.\n2. They choose Usage Access in Android Settings.\n3. They tap Start pairing and share the temporary code with the parent.\n4. The parent enters the code on the dashboard.\n\nWhen paired, usage summaries sync over the internet about every 6 hours. Android may delay background work to save battery. The phone user can disconnect at any time."
+        ))
         root.addView(space(12))
-        root.addView(label("App usage (UTC day)", 20f, true))
-        root.addView(card("Local usage report", "Grant Usage Access in Android Settings, then tap Refresh. Automatic sharing runs every 6 hours while paired and online. Android may delay background work to save battery."))
+        root.addView(label("FamilyGuard • Version 1.5.0", 12f, false))
     }
 
     private fun startPairing() {
@@ -109,7 +124,7 @@ class MainActivity : Activity() {
                 prefs.edit().putString("pairing_code", code).apply()
                 SyncScheduler.schedule(this)
                 runOnUiThread {
-                    details.text = "Pairing code: $code\nGive this 12-digit code to the parent to enter on the FamilyGuard dashboard. It expires in 10 minutes. Pairing is not complete until the parent claims it."
+                    details.text = "Pairing code: $code\n\nGive this 12-digit code to the parent to enter on the FamilyGuard dashboard. It expires in 10 minutes. Pairing is not complete until the parent claims it."
                 }
             } catch (e: Exception) {
                 // Keep the same credential: the server may have accepted the request even if
@@ -165,15 +180,16 @@ class MainActivity : Activity() {
         val allowed = hasUsageAccess()
         status.text = if (allowed) "Usage Access: granted" else "Usage Access: not granted"
         if (!allowed) return
+
         val manager = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-        // Match the backend UTC usage_date so local and dashboard totals use the same day.
         val start = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
             set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
         }.timeInMillis
         val stats = manager.queryAndAggregateUsageStats(start, System.currentTimeMillis())?.values ?: emptyList()
         val total = stats.filter { it.packageName != packageName }.sumOf { it.totalTimeInForeground }
-        status.text = "Usage Access: granted • UTC-day app time: ${duration(total)}"
+        status.text = "Usage Access: granted\nToday's app time (UTC): ${duration(total)}"
+
         if (isPaired()) {
             val last = prefs.getLong("last_sync", 0L)
             details.text = if (last == 0L) "Paired. Waiting for first successful usage sync."
@@ -216,21 +232,61 @@ class MainActivity : Activity() {
             android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING)
     }
 
+    private fun sectionTitle(value: String) = label(value, 20f, true).apply {
+        setPadding(0, dp(4), 0, dp(8))
+    }
+
     private fun label(value: String, size: Float, bold: Boolean) = TextView(this).apply {
-        text = value; textSize = size; setTextColor(0xFF172554.toInt())
-        if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+        text = value
+        textSize = size
+        setTextColor(0xFF172554.toInt())
+        if (bold) setTypeface(typeface, Typeface.BOLD)
         setPadding(0, dp(5), 0, dp(5))
+        setLineSpacing(dp(3).toFloat(), 1f)
     }
-    private fun button(value: String, action: () -> Unit) = Button(this).apply {
-        text = value; isAllCaps = false; setOnClickListener { action() }
+
+    private fun button(value: String, secondary: Boolean = false, action: () -> Unit) = Button(this).apply {
+        text = value
+        isAllCaps = false
+        textSize = 15f
+        minHeight = dp(52)
+        setTextColor(if (secondary) 0xFF1E3A8A.toInt() else 0xFFFFFFFF.toInt())
+        backgroundTintList = ColorStateList.valueOf(
+            if (secondary) 0xFFE2EAF7.toInt() else 0xFF2457A6.toInt()
+        )
+        setPadding(dp(12), dp(8), dp(12), dp(8))
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(8) }
+        setOnClickListener { action() }
     }
-    private fun card(title: String, body: String) = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12))
-        setBackgroundColor(0xFFE5EFFD.toInt())
-        addView(label(title, 16f, true)); addView(label(body, 13f, false))
+
+    private fun card(title: String, body: String) = card(title, label(body, 14f, false))
+
+    private fun card(title: String, body: View) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16), dp(14), dp(16), dp(14))
+        background = GradientDrawable().apply {
+            setColor(0xFFFFFFFF.toInt())
+            cornerRadius = dp(16).toFloat()
+            setStroke(dp(1), 0xFFE0E8F3.toInt())
+        }
+        elevation = dp(2).toFloat()
+        addView(label(title, 16f, true))
+        addView(body)
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(4) }
     }
-    private fun space(h: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(h)) }
+
+    private fun space(h: Int) = View(this).apply {
+        layoutParams = LinearLayout.LayoutParams(1, dp(h))
+    }
+
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
     private fun duration(ms: Long): String {
         val mins = TimeUnit.MILLISECONDS.toMinutes(ms)
         return "${mins / 60}h ${mins % 60}m"
