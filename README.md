@@ -45,3 +45,12 @@ GitHub Actions has usage limits on private repositories. Keep an eye on the acco
 3. Verify a remote backend's genuinely free limits, payment-method requirements, and availability in Afghanistan before integration.
 4. Add authenticated, encrypted report synchronization.
 5. Consider additional parental controls only where Android officially permits them and required permissions are knowingly granted.
+
+
+## Phase 2 — remote parent dashboard (draft)
+
+A separate draft branch, `feature/remote-parent-dashboard`, contains the first implementation of consent-based remote reporting. It adds an iPhone-sized parent dashboard, a pairing/report API draft, and Android controls for explicit approval and manual synchronization.
+
+**Not live yet:** the API URL is intentionally blank in the Android app. No Cloudflare Worker or D1 database has been created, no child-device information has been uploaded, and the new APK has not been built or tested. Deployment is paused until the Cloudflare account's free-plan/billing status can be verified with read-only billing access. The feature branch has not been merged into `main`.
+
+The first remote version is manual-sync only: the Android user taps **Sync report now**. The dashboard shows the latest uploaded report, not a live screen mirror.
