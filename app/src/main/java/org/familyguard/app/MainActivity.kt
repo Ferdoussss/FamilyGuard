@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -29,6 +30,11 @@ class MainActivity : android.app.Activity() {
     private lateinit var notificationStatus: TextView
     private lateinit var notificationReport: TextView
     private var dailyTargetMinutes = 120
+
+    private val ink = 0xFF172554.toInt()
+    private val muted = 0xFF64748B.toInt()
+    private val blue = 0xFF2563EB.toInt()
+    private val page = 0xFFF4F7FC.toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,125 +80,141 @@ class MainActivity : android.app.Activity() {
     }
 
     private fun buildScreen() {
-        val scroll = ScrollView(this)
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(page)
+            clipToPadding = false
+            isFillViewport = true
+        }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(36, 42, 36, 36)
-            setBackgroundColor(0xFFF5F7FB.toInt())
+            setPadding(dp(18), dp(18), dp(18), dp(28))
         }
         scroll.addView(root)
         setContentView(scroll)
 
-        root.addView(text("FamilyGuard", 30f, true, 0xFF172554.toInt()))
-        root.addView(text("Transparent device usage and notification history", 15f, false, 0xFF475569.toInt()))
-        root.addView(space(22))
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(24), dp(22), dp(24))
+            background = roundedGradient(0xFF142B63.toInt(), 0xFF2563EB.toInt(), 24)
+        }
+        hero.addView(text("FAMILY SAFETY • DEVICE OVERVIEW", 11f, true, 0xFFBFDBFE.toInt()))
+        hero.addView(space(8))
+        hero.addView(text("FamilyGuard", 30f, true, 0xFFFFFFFF.toInt()))
+        hero.addView(text("A clearer view of digital wellbeing", 14f, false, 0xFFE0EAFF.toInt()))
+        hero.addView(space(16))
+        hero.addView(text("TODAY  ·  " + DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date()), 12f, true, 0xFFFFFFFF.toInt()))
+        root.addView(hero, matchWrap())
+        root.addView(space(16))
 
-        val notice = text(
-            "FamilyGuard works visibly on this phone. Usage totals and notification history are stored on this device only; nothing is uploaded. Notification Access can expose private notification content. The phone user should know about and agree to this monitoring.",
-            15f, false, 0xFF334155.toInt()
-        )
-        notice.setPadding(20, 20, 20, 20)
-        notice.setBackgroundColor(0xFFE0F2FE.toInt())
-        root.addView(notice)
-        root.addView(space(18))
+        val privacyCard = card()
+        privacyCard.addView(text("Your family's privacy matters", 16f, true, ink))
+        privacyCard.addView(space(4))
+        privacyCard.addView(text(
+            "This prototype runs locally on this phone. Usage totals and notification history are not uploaded. The phone user should know about and agree to any monitoring permissions.",
+            13f, false, 0xFF475569.toInt()
+        ))
+        root.addView(privacyCard, matchWrap())
+        root.addView(space(14))
 
-        status = text("", 16f, true, 0xFF0F172A.toInt())
-        root.addView(status)
-        root.addView(Button(this).apply {
-            text = "Open Usage Access settings"
-            setOnClickListener { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
+        val usageCard = card()
+        usageCard.addView(sectionTitle("Screen-time overview", "APP USAGE"))
+        status = text("", 13f, true, blue)
+        usageCard.addView(status)
+        usageCard.addView(space(8))
+        report = text("Grant Usage Access, then refresh.", 14f, false, 0xFF334155.toInt())
+        report.setPadding(dp(14), dp(14), dp(14), dp(14))
+        report.background = rounded(0xFFF4F7FC.toInt(), 14)
+        usageCard.addView(report)
+        usageCard.addView(space(10))
+        usageCard.addView(actionButton("Open Usage Access settings") {
+            startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
         })
-        root.addView(Button(this).apply {
-            text = "Refresh today's usage"
-            setOnClickListener { refreshReport() }
-        })
+        usageCard.addView(space(6))
+        usageCard.addView(secondaryButton("Refresh today's usage") { refreshReport() })
+        root.addView(usageCard, matchWrap())
+        root.addView(space(14))
 
-        root.addView(space(12))
-        root.addView(text("Daily target (reminder only)", 18f, true, 0xFF172554.toInt()))
-        root.addView(text("This target does not lock apps or enforce a limit.", 13f, false, 0xFF64748B.toInt()))
-
+        val targetCard = card()
+        targetCard.addView(sectionTitle("Daily screen-time goal", "WELLBEING"))
+        targetCard.addView(text("A personal reminder target — it does not block apps or enforce a limit.", 13f, false, muted))
+        targetCard.addView(space(8))
         val targetRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val minus = Button(this).apply {
-            text = "−"
-            setOnClickListener {
-                dailyTargetMinutes = (dailyTargetMinutes - 15).coerceAtLeast(15)
-                targetValue.text = "$dailyTargetMinutes minutes"
-            }
-        }
-        targetValue = text("$dailyTargetMinutes minutes", 16f, true, 0xFF0F172A.toInt())
-        val plus = Button(this).apply {
-            text = "+"
-            setOnClickListener {
-                dailyTargetMinutes = (dailyTargetMinutes + 15).coerceAtMost(600)
-                targetValue.text = "$dailyTargetMinutes minutes"
-            }
-        }
-        targetRow.addView(minus)
-        targetRow.addView(targetValue, LinearLayout.LayoutParams(0, -2, 1f))
-        targetRow.addView(plus)
-        root.addView(targetRow)
+        targetRow.addView(secondaryButton("−") {
+            dailyTargetMinutes = (dailyTargetMinutes - 15).coerceAtLeast(15)
+            targetValue.text = "$dailyTargetMinutes min"
+        }, LinearLayout.LayoutParams(dp(54), dp(46)))
+        targetValue = text("$dailyTargetMinutes min", 18f, true, ink).apply { gravity = Gravity.CENTER }
+        targetRow.addView(targetValue, LinearLayout.LayoutParams(0, dp(46), 1f))
+        targetRow.addView(secondaryButton("+") {
+            dailyTargetMinutes = (dailyTargetMinutes + 15).coerceAtMost(600)
+            targetValue.text = "$dailyTargetMinutes min"
+        }, LinearLayout.LayoutParams(dp(54), dp(46)))
+        targetCard.addView(targetRow)
+        root.addView(targetCard, matchWrap())
+        root.addView(space(14))
 
-        root.addView(space(22))
-        root.addView(text("Today's app usage", 20f, true, 0xFF172554.toInt()))
-        report = text("Grant Usage Access, then refresh.", 15f, false, 0xFF334155.toInt())
-        report.setPadding(18, 18, 18, 18)
-        report.setBackgroundColor(0xFFFFFFFF.toInt())
-        root.addView(report)
-
-        root.addView(space(26))
-        root.addView(text("Notification history", 20f, true, 0xFF172554.toInt()))
-        root.addView(text(
-            "Android requires you to enable Notification Access manually in system settings. This permission can read notifications from apps you select or allow on this phone.",
-            14f, false, 0xFF475569.toInt()
+        val notificationCard = card()
+        notificationCard.addView(sectionTitle("Notification activity", "OPTIONAL"))
+        notificationCard.addView(text(
+            "Android requires the phone user to enable Notification Access manually. This permission can expose private notification content.",
+            13f, false, muted
         ))
-        notificationStatus = text("", 15f, true, 0xFF0F172A.toInt())
-        root.addView(notificationStatus)
-        root.addView(Button(this).apply {
-            text = "Open Notification Access settings"
-            setOnClickListener { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+        notificationCard.addView(space(8))
+        notificationStatus = text("", 13f, true, blue)
+        notificationCard.addView(notificationStatus)
+        notificationCard.addView(space(6))
+        notificationCard.addView(actionButton("Open Notification Access settings") {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         })
-
+        notificationCard.addView(space(8))
         val contentSwitch = Switch(this).apply {
-            text = "Save notification titles and text (optional)"
+            text = "Save notification titles and text"
             textSize = 14f
+            setTextColor(ink)
             isChecked = NotificationHistoryStore.isContentEnabled(this@MainActivity)
             setOnCheckedChangeListener { _, enabled ->
                 NotificationHistoryStore.setContentEnabled(this@MainActivity, enabled)
             }
         }
-        root.addView(contentSwitch)
-        root.addView(text(
-            "When off, FamilyGuard saves only the app name and time. When on, it may also save notification titles and text. Avoid enabling this on apps containing highly sensitive information.",
-            13f, false, 0xFF64748B.toInt()
+        notificationCard.addView(contentSwitch)
+        notificationCard.addView(text(
+            "When off, only the app name and time are saved. When on, titles and text may also be stored. Keep this off unless genuinely needed and agreed to.",
+            12f, false, muted
         ))
-        root.addView(Button(this).apply {
-            text = "Refresh notification history"
-            setOnClickListener { refreshNotificationHistory() }
+        notificationCard.addView(space(8))
+        notificationCard.addView(secondaryButton("Refresh notification history") { refreshNotificationHistory() })
+        notificationCard.addView(space(6))
+        notificationReport = text("No notification records yet.", 13f, false, 0xFF334155.toInt())
+        notificationReport.setPadding(dp(14), dp(14), dp(14), dp(14))
+        notificationReport.background = rounded(0xFFF4F7FC.toInt(), 14)
+        notificationCard.addView(notificationReport)
+        notificationCard.addView(space(8))
+        notificationCard.addView(secondaryButton("Clear notification history") {
+            AlertDialog.Builder(this)
+                .setTitle("Clear history?")
+                .setMessage("This permanently clears FamilyGuard's locally saved notification records on this phone.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Clear") { _, _ ->
+                    NotificationHistoryStore.clear(this)
+                    refreshNotificationHistory()
+                }
+                .show()
         })
-        root.addView(Button(this).apply {
-            text = "Clear notification history"
-            setOnClickListener {
-                NotificationHistoryStore.clear(this@MainActivity)
-                refreshNotificationHistory()
-            }
+        root.addView(notificationCard, matchWrap())
+        root.addView(space(18))
+        root.addView(text("FamilyGuard 1.1  •  Local-only prototype", 12f, true, muted).apply {
+            gravity = Gravity.CENTER
         })
-        notificationReport = text("No notification records yet.", 14f, false, 0xFF334155.toInt())
-        notificationReport.setPadding(18, 18, 18, 18)
-        notificationReport.setBackgroundColor(0xFFFFFFFF.toInt())
-        root.addView(notificationReport)
-
-        root.addView(space(20))
-        root.addView(text("FamilyGuard 1.1 • Local-only prototype", 12f, false, 0xFF64748B.toInt()))
     }
 
     private fun refreshReport() {
         val allowed = hasUsageAccess()
-        status.text = if (allowed) "Usage Access: granted" else "Usage Access: not granted"
+        status.text = if (allowed) "● Usage Access is enabled" else "○ Usage Access needs your permission"
         if (!allowed) {
-            report.text = "Android requires you to grant Usage Access manually. Tap the settings button, select FamilyGuard, and enable Usage Access. Return here and refresh."
+            report.text = "To view app usage, open Android settings, choose FamilyGuard, and enable Usage Access. Return here and refresh."
             return
         }
 
@@ -237,7 +259,7 @@ class MainActivity : android.app.Activity() {
 
     private fun refreshNotificationHistory() {
         val allowed = hasNotificationAccess()
-        notificationStatus.text = if (allowed) "Notification Access: granted" else "Notification Access: not granted"
+        notificationStatus.text = if (allowed) "● Notification Access is enabled" else "○ Notification Access is not enabled"
         if (!allowed) {
             notificationReport.text = "Enable FamilyGuard in Android's Notification Access settings. Only notifications received after access is enabled can be recorded."
             return
@@ -245,7 +267,7 @@ class MainActivity : android.app.Activity() {
 
         val records = NotificationHistoryStore.getAll(this)
         if (records.isEmpty()) {
-            notificationReport.text = "No notification records yet. New notifications may take a moment to appear. Records are kept on this phone only."
+            notificationReport.text = "No notification records yet. New notifications may take a moment to appear. Records stay on this phone."
             return
         }
 
@@ -295,17 +317,72 @@ class MainActivity : android.app.Activity() {
         return if (hours > 0) "${hours}h ${remaining}m" else "${remaining}m"
     }
 
-    private fun text(value: String, size: Float, bold: Boolean, color: Int): TextView {
-        return TextView(this).apply {
+    private fun card(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(18), dp(18), dp(18), dp(18))
+        background = rounded(0xFFFFFFFF.toInt(), 20)
+        elevation = dp(2).toFloat()
+    }
+
+    private fun sectionTitle(title: String, tag: String): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(text(tag, 10f, true, blue))
+            addView(text(title, 20f, true, ink))
+            addView(space(8))
+        }
+
+    private fun actionButton(label: String, action: () -> Unit): Button =
+        Button(this).apply {
+            text = label
+            isAllCaps = false
+            textSize = 14f
+            setTextColor(0xFFFFFFFF.toInt())
+            background = roundedGradient(0xFF2563EB.toInt(), 0xFF1D4ED8.toInt(), 14)
+            setPadding(dp(12), dp(4), dp(12), dp(4))
+            setOnClickListener { action() }
+        }
+
+    private fun secondaryButton(label: String, action: () -> Unit): Button =
+        Button(this).apply {
+            text = label
+            isAllCaps = false
+            textSize = 14f
+            setTextColor(blue)
+            background = rounded(0xFFEFF6FF.toInt(), 14, 0xFFBFDBFE.toInt())
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            setOnClickListener { action() }
+        }
+
+    private fun text(value: String, size: Float, bold: Boolean, color: Int): TextView =
+        TextView(this).apply {
             text = value
             textSize = size
             setTextColor(color)
             if (bold) setTypeface(typeface, Typeface.BOLD)
-            setPadding(0, 5, 0, 5)
+            setLineSpacing(dp(2).toFloat(), 1.04f)
         }
-    }
+
+    private fun rounded(color: Int, radius: Int, stroke: Int? = null): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+            if (stroke != null) setStroke(dp(1), stroke)
+        }
+
+    private fun roundedGradient(start: Int, end: Int, radius: Int): GradientDrawable =
+        GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(start, end)).apply {
+            cornerRadius = dp(radius).toFloat()
+        }
 
     private fun space(height: Int): View = View(this).apply {
-        layoutParams = LinearLayout.LayoutParams(1, height)
+        layoutParams = LinearLayout.LayoutParams(1, dp(height))
     }
+
+    private fun matchWrap() = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT
+    )
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
