@@ -38,13 +38,13 @@ Excluded by design: stealth or hidden operation, notification/message contents, 
 - No Android phone is available for real-device testing; install, permission, sync timing, disconnect, and background behavior are unverified.
 
 ## Pull requests
-- PR #4 — Stage 2 backend and parent dashboard: https://github.com/Ferdoussss/FamilyGuard/pull/4
-- PR #6 — Android pairing and usage sync: https://github.com/Ferdoussss/FamilyGuard/pull/6 (draft)
-- PR #7 — UTC usage-day and sync-state correction: https://github.com/Ferdoussss/FamilyGuard/pull/7 (draft; based on PR #6)
-
-All remain unmerged. PR #4 and PR #7 have successful CI/build evidence. No PR merge, production migration, or Worker deployment has been performed in this stage.
+- PR #4 — Stage 2 backend and parent dashboard: https://github.com/Ferdoussss/FamilyGuard/pull/4 (open, not merged; latest checked as mergeable).
+- PR #6 — Android pairing and usage sync: https://github.com/Ferdoussss/FamilyGuard/pull/6 (draft; latest checked as not mergeable).
+- PR #7 — UTC usage-day and sync-state correction: https://github.com/Ferdoussss/FamilyGuard/pull/7 (draft; based on PR #6; latest checked as mergeable).
+- All remain unmerged. No PR merge, production migration, or Worker deployment has been performed.
 
 ## Verification evidence
+- Latest backend CI run 49880612625: test job passed, including `npm run check`, `npm test`, and embedded dashboard JavaScript syntax validation; production deploy job was skipped.
 - Stage 2 backend CI run 49880274308: passed Worker syntax, embedded dashboard JavaScript syntax, Node validation tests and SQLite migration compatibility tests.
 - Backend PR CI run 49880227102: passed npm checks/tests and embedded dashboard syntax; production deploy job was skipped.
 - Android build run 49876090629: debug APK build succeeded from commit `173c1b0b550c73663f11a9d98071e193c6a6aa14`.
@@ -65,16 +65,15 @@ All remain unmerged. PR #4 and PR #7 have successful CI/build evidence. No PR me
 - No analytics or advertising were added.
 
 ## Pending steps
-1. Confirm latest CI status after any future code edits.
-2. Review PR #4, PR #6, and PR #7 together and resolve branch/base ordering before merging.
-3. Verify Cloudflare free limits/payment requirements and Afghanistan availability; do not activate billing.
-4. Create a non-production staging environment if a genuinely free option is verified.
-5. Run the additive migration and integrated Worker in staging only; test pairing, authorization, usage uploads, policy writes, dashboard and disconnect.
-6. Add Android Keystore encryption for device credentials.
-7. Implement only officially supported, visible Android enforcement after selecting a consent-based design and testing on a device.
-8. Add optional location only with explicit user consent, visible controls and a clear stop-sharing option.
-9. Real-device testing is required before claiming the app is ready.
-10. Production migration/deployment and any public release require separate explicit approval.
+1. Resolve PR ordering: PR #4 must be reviewed/merged before the Android integration PR can be reassessed; PR #6 is currently reported by GitHub as not mergeable, and PR #7 is based on PR #6.
+2. Confirm Cloudflare account plan and Afghanistan connectivity without adding a payment method or enabling billing.
+3. Create a non-production staging environment only if a genuinely free option is verified.
+4. Run the additive migration and integrated Worker in staging; test pairing, authorization, usage uploads, policy writes, dashboard and disconnect.
+5. Add Android Keystore encryption for device credentials.
+6. Implement only officially supported, visible Android enforcement after selecting a consent-based design and testing on a device.
+7. Add optional location only with explicit user consent, visible controls and a clear stop-sharing option.
+8. Real-device testing is required before claiming the app is ready.
+9. Production migration/deployment and any public release require separate explicit approval.
 
 ## Build artifact
 GitHub Actions artifact `FamilyGuard-debug-apk` from run 49876090629 expires 2026-12-23. It is a debug/test APK, not a production-signed release.
