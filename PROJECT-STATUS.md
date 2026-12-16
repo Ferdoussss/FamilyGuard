@@ -57,7 +57,9 @@ All remain unmerged. PR #4 and PR #7 have successful CI/build evidence. No PR me
 ## Free-cost and privacy record
 - No paid API, paid hosting plan, billing activation, or purchase was initiated during this work.
 - GitHub Actions built the APK using standard GitHub-hosted runners for this public repository.
-- Cloudflare free-tier limits, payment-method requirements, and availability in Afghanistan have not been re-verified for the proposed Stage 2 usage. Do not deploy or increase usage until verified.
+- Cloudflare's published Workers Free limits include 100,000 requests/day and 10 ms CPU per invocation. D1 Free includes 5 million rows read/day, 100,000 rows written/day, and 5 GB total storage. Exceeding D1 daily limits causes queries to fail until reset; it does not silently upgrade the account.
+- Cloudflare's public Free-plan page states no credit card is needed for the Free plan. Adding a payment method or selecting a Paid plan is not authorized.
+- Cloudflare documentation does not establish a guarantee of access from Afghanistan; Cloudflare also states that local ISP/country blocking of shared Cloudflare IPs cannot be guaranteed against. Keep Stage 2 deployment blocked until connectivity and account eligibility are confirmed from the user's environment.
 - Android app reports leave the phone only after the user starts pairing and the parent claims the code. Reports are sent to the existing Cloudflare Worker and stored in D1.
 - Parent token is stored in the browser's localStorage in the embedded dashboard. Use only a private, trusted browser/device; clearing browser storage may require re-pairing.
 - No analytics or advertising were added.
