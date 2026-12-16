@@ -5,7 +5,7 @@ This folder contains the first remote-report API draft.
 ## Data flow
 
 1. The Android user opens FamilyGuard and explicitly approves report sharing.
-2. Android asks the API for a one-time 8-digit pairing code (expires after 10 minutes).
+2. Android asks the API for a one-time 12-digit pairing code (expires after 10 minutes).
 3. The parent enters that code in the iPhone dashboard.
 4. Android uploads only app usage totals and the launchable-app list.
 5. The iPhone dashboard reads the latest report using a separate parent credential.
