@@ -19,6 +19,10 @@ A read-only inspection of the currently deployed `familyguard-api` Worker and it
 
 No production D1 schema or deployed Worker was modified during Stage 2 development.
 
+## Production deployment gate
+
+The GitHub Actions deployment workflow is intentionally gated: merging this PR or pushing to `main` runs tests only. The production migration and Worker deployment job runs only after a separate manual `workflow_dispatch` on `main` with `approve_production_deploy` explicitly set to `true`. Do not trigger that approval until staging validation is complete and the owner explicitly authorizes production rollout.
+
 ## Scope notes
 
 The Stage 2 endpoints store and return policies; Android enforcement is not yet implemented. The location endpoint accepts explicit device location reports; the Android client still needs a visible permission/consent flow and reporting implementation. The screen-time dashboard depends on usage snapshots uploaded by the Android client.
