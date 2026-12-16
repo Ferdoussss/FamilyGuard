@@ -28,7 +28,11 @@ async function hash(value) {
 async function readJson(request) {
   const length = Number(request.headers.get("Content-Length") || 0);
   if (length > 120000) throw new Error("Request too large.");
-  return await request.json();
+  const body = await request.json();
+  if (new TextEncoder().encode(JSON.stringify(body)).length > 120000) {
+    throw new Error("Request too large.");
+  }
+  return body;
 }
 
 export default {
