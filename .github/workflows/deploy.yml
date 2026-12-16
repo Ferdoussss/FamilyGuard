@@ -11,6 +11,12 @@ on:
       - "backend/**"
       - ".github/workflows/deploy.yml"
   workflow_dispatch:
+    inputs:
+      approve_production_deploy:
+        description: "Explicitly approve applying the D1 migration and deploying the production Worker."
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -31,7 +37,7 @@ jobs:
       - run: npm test
 
   deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.approve_production_deploy
     needs: test
     runs-on: ubuntu-latest
     defaults:
