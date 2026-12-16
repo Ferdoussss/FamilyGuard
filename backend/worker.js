@@ -39,6 +39,7 @@ export default {
     if (url.pathname === "/api/health" && request.method === "GET") {
       return reply({ ok: true, service: "FamilyGuard API", version: "0.2.0" });
     }
+    if (!url.pathname.startsWith("/api/") && env.ASSETS) return env.ASSETS.fetch(request);
     if (!env.DB) return reply({ error: "Database is not configured." }, 503);
 
     try {
@@ -74,9 +75,10 @@ export default {
         ).bind(codeHash, now).first();
         if (!device) return reply({ error: "Code is invalid, expired, or already used." }, 404);
         const parentToken = randomToken();
-        await env.DB.prepare(
-          "UPDATE devices SET parent_token_hash = ?, pair_code_hash = NULL, pair_expires_at = NULL WHERE device_id = ? AND pair_code_hash = ?"
+        const claimed = await env.DB.prepare(
+          "UPDATE devices SET parent_token_hash = ?, pair_code_hash = NULL, pair_expires_at = NULL WHERE device_id = ? AND pair_code_hash = ? AND parent_token_hash IS NULL"
         ).bind(await hash(parentToken), device.device_id, codeHash).run();
+        if (!claimed.meta || claimed.meta.changes !== 1) return reply({ error: "This pairing code has already been used." }, 409);
         return reply({ ok: true, parentToken, deviceId: device.device_id });
       }
 
