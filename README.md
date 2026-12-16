@@ -18,13 +18,13 @@ A transparent, consent-based Android app-usage prototype with optional parent pa
 ## Important notification privacy
 Notification Access is a sensitive Android permission. The phone user must manually enable FamilyGuard in Android Settings and should be told what it collects. Android may expose private notification content through this permission. Keep the optional Save notification titles and text switch OFF unless that content is genuinely needed and the phone user agrees. Do not use this feature secretly or to collect passwords, verification codes, or private conversations without permission.
 
-Only notifications received after Notification Access is enabled can be recorded. Android apps can hide or limit notification content, so some records may contain only an app name and time. The app does not recover old notifications from before permission was granted.
+Only notifications received after Notification Access is enabled can be recorded. Android apps can hide or limit notification content, so some records may contain only an app name and time. The app does not recover old notifications from before permission was granted. Android system broadcasts also record app install, update and removal events locally; these are separate from notification content.
 
 ## Optional launcher icon hiding (consent-based)
 
 On first launch, FamilyGuard asks the phone user whether they want to hide the launcher icon. The default is to keep it visible unless the user explicitly chooses Yes. Hiding affects only the MainActivity launcher component; it does not hide the installed package from Android Settings, stop Android system indicators, or grant any permission.
 
-To restore the launcher icon after choosing Yes, open `familyguard://restore` in the phone's browser and tap **Restore FamilyGuard icon**. The recovery activity remains enabled while the main launcher activity is disabled. If the device/browser does not open the recovery link, the icon may not be recoverable through the launcher; use Android Settings → Apps → FamilyGuard to inspect the installed app or uninstall it. Device and launcher behavior can vary, so test this recovery route on the target Samsung device before relying on icon hiding.
+To restore the launcher icon after choosing Yes, open `familyguard://restore` in the phone's browser and tap **Restore FamilyGuard icon**. The recovery activity remains enabled while the main launcher activity is disabled, but it does not have a separate launcher icon. If the device/browser does not open the recovery link, the icon may not be recoverable through the launcher; use Android Settings → Apps → FamilyGuard to inspect the installed app or uninstall it. Device and launcher behavior can vary, so test this recovery route on the target Samsung device before relying on icon hiding.
 
 The icon choice is stored locally. Hiding the icon does not enable Usage Access, Notification Access, notification text storage, or any remote monitoring. The app remains visible in Android Settings → Apps.
 
@@ -36,7 +36,7 @@ The icon choice is stored locally. Hiding the icon does not enable Usage Access,
 
 ## Storage and privacy
 - Local usage statistics and notification history are read/stored on the Android device. Notification history is never sent to the server.
-- Remote sharing is optional. The phone user must explicitly approve pairing, then manually press **Sync report now**. There is no background or automatic reporting.
+- Remote sharing is optional. The phone user must explicitly approve pairing, then manually press **Sync report now**. Automatic screen-time reporting is available only after the phone user separately enables it. Notification history is never uploaded.
 - A remote report contains the date, total screen-time minutes, per-app minutes, app labels and Android package identifiers, plus a list of launchable app labels and package identifiers.
 - The Cloudflare D1 database stores the paired device record, hashes of device/parent credentials, pairing metadata, and the latest report JSON. The Worker does not store notification text, messages, passwords, location, camera or microphone data.
 - Disconnecting from the Android app deletes the paired device row and its latest report from the active D1 database. This is not a guarantee about any provider-level backup retention.
