@@ -1,0 +1,29 @@
+name: Stage 2 backend checks
+
+on:
+  push:
+    branches: [ "stage2-parental-controls" ]
+  pull_request:
+    branches: [ "stage2-parental-controls" ]
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check Worker syntax
+        run: |
+          cp backend/legacy-v02/worker-integrated.js /tmp/familyguard-worker.mjs
+          node --check /tmp/familyguard-worker.mjs
+      - name: Run Stage 2 validation tests
+        run: |
+          cp backend/legacy-v02/stage2.js /tmp/stage2.mjs
+          node --test backend/legacy-v02/stage2.test.mjs
