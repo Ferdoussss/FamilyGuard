@@ -12,7 +12,7 @@ Excluded by design: stealth or hidden operation, private message or notification
 
 - Android: Kotlin app, application ID `org.familyguard.app`, version 1.5.0 / versionCode 5, minimum Android API 26.
 - Usage reporting: Android UsageStats after the device user grants Usage Access and completes parent pairing.
-- Sync: WorkManager, network-constrained periodic work every 6 hours; Android may defer it.
+- Sync: manual sync plus WorkManager network-constrained periodic work approximately every 6 hours; Android may defer background execution.
 - API: Cloudflare Worker `familyguard-api`; legacy bearer-token pairing/report routes remain compatible.
 - Database: Cloudflare D1 database `family_guard`. Stage 2 migration is additive and has NOT been applied to production.
 - Parent dashboard: served by the Worker at `/`; parent bearer token is stored in browser localStorage.
@@ -25,7 +25,9 @@ Excluded by design: stealth or hidden operation, private message or notification
 - PR #9 — UTC usage-day alignment, sync-success state correction and Worker JavaScript syntax check in Android CI. Merged.
 - PR #10 — Android Keystore-backed encrypted device credential storage with one-time migration from the legacy plaintext preference. Merged.
 - PR #11 — pairing error handling that preserves the saved credential when a request fails or its response is lost. Merged.
-- PR #7 is an older superseded PR; PR #9 contains its intended UTC correction.
+- PR #12 — visible Android UI refresh and documentation updates. Merged.
+- PR #13 — corrected Android layout parameters that had prevented the UI refresh from compiling. Merged.
+- PR #7 and PR #8 are older/superseded open pull requests; do not merge them.
 
 ## Implemented behavior
 
@@ -40,6 +42,19 @@ Excluded by design: stealth or hidden operation, private message or notification
 - Dashboard API does not return precise stored location coordinates.
 - Android UI has a visible privacy explanation, Usage Access settings action, pairing/sync status, manual controls and disconnect action.
 
+## Real-device validation reported by the owner
+
+On 2026-12-17, the owner tested the installed version 1.5.0 on an Android phone and reported:
+- App installed and opened successfully.
+- Usage Access settings were reached and permission was enabled by the device user.
+- A temporary pairing code appeared.
+- Parent dashboard showed the device as paired.
+- Usage entries appeared in the dashboard.
+- Tapping Sync usage now succeeded.
+- After manual sync, the dashboard's last-sync timestamp updated.
+
+Not yet tested on a real device: automatic/background sync timing, disconnect/revocation, encrypted-token migration from an older installation, behavior after reboot, and recovery from network loss. These must not be described as verified.
+
 ## Important limitations
 
 - Screen-time limits and app/web rules are server-side configuration only. Android does NOT enforce them. Do not describe them as active blocking or device restrictions.
@@ -48,38 +63,41 @@ Excluded by design: stealth or hidden operation, private message or notification
 - The app does not collect system notifications, message contents, contacts, call logs, passwords, camera/microphone data or installed-app lists.
 - Parent dashboard bearer token remains in browser localStorage. Use only a private, trusted browser/device; clearing browser storage may require re-pairing.
 - Usage reports leave the Android phone and are sent to the configured Cloudflare Worker, then stored in D1. No analytics or advertising were added.
-- The configured Worker URL may be inaccessible from some networks or locations. Connectivity from the user's network in Afghanistan has not been verified.
-- The latest Android UI refresh has not been built or run on a device. Layout, permissions, Keystore migration, pairing, sync timing, disconnect and background behavior remain unverified on real hardware.
+- The configured Worker URL may be inaccessible from some networks or locations. The owner has successfully opened the dashboard and completed manual sync from their current network.
+- The dashboard previously showed an installed-app count of 0 while displaying usage entries. This discrepancy remains to be investigated.
+- The owner initially reported that tapping dashboard Refresh did not visibly change anything; the dashboard timestamp did update after a subsequent Android manual sync. Refresh behavior should be tested separately.
 
-## Verification history (earlier merged work only)
+## Verification history
 
 - PR #9 Android workflow run 49883785884 passed Java/Android SDK setup, Gradle setup, integrated Worker JavaScript syntax check, debug APK build and artifact upload.
 - PR #10 Android workflow run 49884723277 passed its CI build and artifact-upload steps before merge.
 - PR #11 Android workflow run 49885875398 passed its CI build and artifact-upload steps before merge.
+- PR #13 workflow run 49887832459 passed all steps, including Worker JavaScript syntax check, Android debug APK build and artifact upload.
+- Post-merge `main` workflow run 49888181701 completed successfully, including the Android debug APK build and artifact upload.
+- PR #13 APK archive integrity was checked; the APK file was successfully extracted.
 - Earlier backend CI run 49880612625 passed backend checks/tests and dashboard JavaScript syntax; production deploy was skipped.
 - Earlier Stage 2 migration tests passed in CI and against an in-memory SQLite database: eight Stage 2 tables created, legacy report preserved, orphan foreign keys rejected and cascade deletion verified.
-- These results apply to the earlier commits and do not validate the UI update in the current working branch. No new tests or builds have been run for the current changes, as requested.
+- These CI checks validate compilation and automated checks, not every Android runtime behavior.
 
 ## Free-cost and rollout record
 
 - No paid API, paid hosting plan, billing activation, purchase or payment method was used or enabled by this work.
-- GitHub Actions built earlier debug APKs using GitHub-hosted runners. Future GitHub Actions usage depends on the repository/account's current included allowance; do not enable paid usage.
+- GitHub Actions builds use GitHub-hosted runners. Future usage depends on the repository/account's current included allowance; do not enable paid usage.
 - Cloudflare's public Free-plan documentation was previously checked: Workers Free publishes 100,000 requests/day and 10 ms CPU per invocation; D1 Free publishes 5 million rows read/day, 100,000 rows written/day and 5 GB storage. D1 daily-limit exceedance causes queries to fail until reset; it does not silently upgrade the account.
 - Cloudflare's public Free-plan page states a credit card is not required for that plan. The user's actual account plan and country/network availability have not been confirmed.
 - No staging environment has been created. Do not create paid resources, add payment details, enable billing, or use production D1 for tests.
 
-## Remaining before real use or public release
+## Remaining work before relying on the app
 
-1. Build the current source and install it on a test Android device; verify visible consent, Usage Access, pairing, parent claim, encrypted-token migration, usage sync and disconnect.
-2. Confirm the Cloudflare account plan and connectivity from the user's network without adding a payment method or enabling billing.
-3. If a genuinely free isolated staging environment is available, validate the integrated Worker and additive migration there. Never use production D1 as a test environment.
-4. Keep screen-time and app/web policies labelled as saved settings until Android-supported enforcement is separately designed, implemented and tested with explicit device-user consent.
-5. Production migration, Worker deployment and any public release require separate explicit approval.
+1. Test the disconnect button and confirm the dashboard/device pairing is revoked and local sync stops.
+2. Test background sync after allowing Android to run the app in the background; Android may defer the six-hour schedule.
+3. Investigate why the dashboard reports zero installed apps while usage entries exist. The current Android app does not upload a full installed-app inventory.
+4. Test behavior after a temporary network interruption and app/device restart.
+5. If a genuinely free isolated staging environment is available, validate the integrated Worker and additive migration there. Never use production D1 as a test environment.
+6. Keep screen-time and app/web policies labelled as saved settings until Android-supported enforcement is separately designed, implemented and tested with explicit device-user consent.
 
-## Latest source status
+## Deployment and release boundary
 
-- PR #12 — visible Android UI refresh and corrected README/project status. Merged to `main` on 2026-12-17.
-- Merge commit: `4cf0ec6811f6e5b97bf09178b16d90ff522ba8c5`.
-- No tests, builds, device runs, production database migration or Worker deployment were performed for PR #12, as requested by the owner.
-- The merged source is not verified for real-world use. Complete a build and real-device validation before relying on it.
-- Production migration, Worker deployment and any public release remain separate actions requiring explicit approval.
+- The Worker currently serves the dashboard and the tested legacy pairing/usage flow.
+- Stage 2 production D1 migration and Worker deployment have NOT been performed as part of this validation.
+- Production migration, Worker deployment, public release, or any billing-related change requires separate explicit approval.
