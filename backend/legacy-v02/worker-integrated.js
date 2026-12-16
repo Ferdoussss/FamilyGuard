@@ -46,7 +46,7 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
     "Access-Control-Allow-Headers": "Content-Type, Authorization", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
 });
 const fail = (error, status = 400) => json({ error }, status);
-const bearer = request => {
+const stage2Bearer = request => {
   const value = request.headers.get("Authorization") || "";
   return value.startsWith("Bearer ") ? value.slice(7) : "";
 };
@@ -72,11 +72,11 @@ function distanceMeters(aLat, aLon, bLat, bLon) {
   return 6371000 * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1-x));
 }
 async function parentDevice(request, env) {
-  const token = bearer(request); if (!token) return null;
+  const token = stage2Bearer(request); if (!token) return null;
   return env.DB.prepare("SELECT device_id FROM devices WHERE parent_token_hash = ?").bind(await sha256(token)).first();
 }
 async function deviceRecord(request, env) {
-  const token = bearer(request); if (!token) return null;
+  const token = stage2Bearer(request); if (!token) return null;
   return env.DB.prepare("SELECT device_id FROM devices WHERE device_token_hash = ? AND parent_token_hash IS NOT NULL")
     .bind(await sha256(token)).first();
 }
