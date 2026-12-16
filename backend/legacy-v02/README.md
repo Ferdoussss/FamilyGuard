@@ -24,7 +24,7 @@ This adapter is specifically for the deployed Worker schema inspected on 2026-12
 5. Only after staging tests and explicit approval should the same migration be applied to production and the updated Worker deployed.
 
 ## Endpoints
-- Parent: GET/POST `/api/controls/screen-time`; GET/PUT `/api/controls/apps`; GET/PUT `/api/controls/web`; GET/POST `/api/controls/geofences`; DELETE `/api/controls/geofences/:id`; GET `/api/dashboard`
+- Parent: GET/POST `/api/controls/screen-time`; GET/POST `/api/controls/apps`; GET/POST `/api/controls/web`; GET/POST `/api/controls/geofences`; DELETE `/api/controls/geofences/:id`; GET `/api/dashboard`
 - Paired device: GET `/api/controls/device`; POST `/api/usage`; POST `/api/location`
 
 All requests use the existing `Authorization: Bearer <existing token>` header.
