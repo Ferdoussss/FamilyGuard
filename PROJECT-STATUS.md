@@ -10,7 +10,7 @@ Excluded by design: stealth or hidden operation, private message or notification
 
 ## Current architecture
 
-- Android: Kotlin app, application ID `org.familyguard.app`, version 1.6.0 / versionCode 6, minimum Android API 26.
+- Android: Kotlin app, application ID `org.familyguard.app`, version 1.6.1 / versionCode 7, minimum Android API 26.
 - Usage reporting: Android UsageStats after the device user grants Usage Access and completes parent pairing.
 - Sync: manual sync plus WorkManager network-constrained periodic work approximately every 6 hours; Android may defer background execution.
 - API: Cloudflare Worker `familyguard-api`; legacy bearer-token pairing/report routes remain compatible.
@@ -29,6 +29,7 @@ Excluded by design: stealth or hidden operation, private message or notification
 - PR #13 — corrected Android layout parameters that had prevented the UI refresh from compiling. Merged.
 - PR #15 — encrypted first-run YES/NO consent, visible launcher, and background-worker consent gating. Merged.
 - PR #16 — corrected this project record after PR #15 and recorded the passing main-branch build. Merged.
+- PR #17 — FamilyGuard 1.6.1 polish: accurate installed-app inventory privacy messaging and clearer dashboard refresh behavior. Merged.
 - Obsolete PRs #2, #3, #5, #7 and #8 were closed because they are outdated, superseded, or conflict with the agreed visible-app scope. Do not merge them.
 
 ## Implemented behavior
@@ -43,6 +44,7 @@ Excluded by design: stealth or hidden operation, private message or notification
 - Stage 2 backend stores screen-time rules, app/web rules, geofences, location snapshots, geofence transitions, alerts and usage snapshots.
 - Dashboard API does not return precise stored location coordinates.
 - Android UI has a visible privacy explanation, Usage Access settings action, pairing/sync status, manual controls and disconnect action.
+- The parent dashboard labels the installed-app inventory as “Not collected” and explains that Refresh reloads the latest report already received; newer usage must be sent from Android using Sync usage now.
 - First launch now requires a clear YES/NO setup decision. The app states that its launcher icon always remains visible. YES continues to the normal setup; NO declines setup and stops usage sharing. The decision is encrypted with an Android Keystore AES-GCM key and saved once for the installation; there is no in-app control to change it. This choice does not hide, rename or otherwise conceal the app.
 
 ## First-run consent implementation (merged PR #15)
@@ -65,6 +67,7 @@ On 2026-12-17, the owner tested the installed version 1.5.0 on an Android phone 
 - Tapping Sync usage now succeeded.
 - After manual sync, the dashboard's last-sync timestamp updated.
 - The owner subsequently confirmed that the installed FamilyGuard 1.6.0 build is working. The exact individual test cases covered by this confirmation were not specified, so it is recorded as a general smoke-test confirmation rather than proof of every consent, decline, persistence, and background-sync edge case.
+- FamilyGuard 1.6.1 is a new build produced after the 1.6.0 confirmation; 1.6.1 has not yet received separate physical-device validation.
 
 Not yet verified individually on a real device: automatic/background sync timing, disconnect/revocation, encrypted-token migration from an older installation, behavior after reboot, and recovery from network loss. These must not be described as verified.
 
@@ -91,6 +94,7 @@ Not yet verified individually on a real device: automatic/background sync timing
 - PR #15 workflow run `49901592838` passed all steps, including Worker JavaScript syntax check, Android debug APK build and artifact upload.
 - Main-branch workflow run `49901997663` passed all steps for FamilyGuard 1.6.0. Artifact `17045468939` was downloaded; ZIP integrity and APK archive integrity checks passed. APK SHA-256: `3c0215a0944912c9a610df64a6e83942200217f6d2b4c04198996c7818a10766`.
 - Documentation-only PR #16 CI run `49902124993` passed; PR #16 merged as `d0a3f862d37545287aaea9f9b117e64018ff4cb5`.
+- PR #17 Android workflow run `49912281033` passed Worker JavaScript syntax check, Android debug APK build and artifact upload. Backend test workflow run `49912281007` passed `npm run check`, `npm test`, and embedded dashboard JavaScript validation; deployment job was skipped. Artifact `17051382770` ZIP was downloaded and verified. APK SHA-256: `c51aa4037afcff0adf5f1589cd595ed590f4bc6418f24a21b38132dc756ad5b4`.
 - Earlier backend CI run 49880612625 passed backend checks/tests and dashboard JavaScript syntax; production deploy was skipped.
 - Earlier Stage 2 migration tests passed in CI and against an in-memory SQLite database: eight Stage 2 tables created, legacy report preserved, orphan foreign keys rejected and cascade deletion verified.
 - These CI checks validate compilation and automated checks, not every Android runtime behavior.
