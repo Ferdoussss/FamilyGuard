@@ -100,6 +100,8 @@ class MainActivity : Activity() {
                     .put("deviceId", deviceId).put("deviceToken", token)
                 val result = request("/api/pair/start", "POST", body, null)
                 val code = result.getString("pairingCode")
+                prefs.edit().putString("pairing_code", code).apply()
+                SyncScheduler.schedule(this)
                 runOnUiThread {
                     details.text = "Pairing code: $code\nGive this 12-digit code to the parent to enter on the FamilyGuard dashboard. It expires in 10 minutes. Pairing is not complete until the parent claims it."
                 }
@@ -125,13 +127,27 @@ class MainActivity : Activity() {
                         request("/api/pair/revoke", "POST", JSONObject(), prefs.getString("device_token", null))
                     } catch (_: Exception) { }
                     WorkManager.getInstance(this).cancelUniqueWork("familyguard-usage-sync")
-                    prefs.edit().remove("device_token").remove("last_sync").apply()
+                    prefs.edit().remove("device_token").remove("pairing_code").remove("last_sync").putBoolean("paired", false).apply()
                     runOnUiThread { details.text = "Disconnected. Automatic sharing is stopped." }
                 }.start()
             }.show()
     }
 
     private fun refresh() {
+        val token = prefs.getString("device_token", null)
+        if (!token.isNullOrBlank() && !prefs.getBoolean("paired", false)) {
+            Thread {
+                try {
+                    request("/api/controls/device", "GET", JSONObject(), token)
+                    prefs.edit().putBoolean("paired", true).apply()
+                    runOnUiThread { refresh() }
+                } catch (_: Exception) { }
+            }.start()
+        }
+        val pendingCode = prefs.getString("pairing_code", null)
+        if (!prefs.getBoolean("paired", false) && !pendingCode.isNullOrBlank()) {
+            details.text = "Pairing code: $pendingCode\\nEnter it on the parent dashboard. It expires in 10 minutes."
+        }
         val allowed = hasUsageAccess()
         status.text = if (allowed) "Usage Access: granted" else "Usage Access: not granted"
         if (!allowed) return
@@ -158,17 +174,17 @@ class MainActivity : Activity() {
             android.os.Process.myUid(), packageName) == AppOpsManager.MODE_ALLOWED
     }
 
-    private fun isPaired(): Boolean = !prefs.getString("device_token", null).isNullOrBlank()
+    private fun isPaired(): Boolean = prefs.getBoolean("paired", false)
 
     private fun request(path: String, method: String, body: JSONObject, token: String?): JSONObject {
         val c = (URL(API + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method; connectTimeout = 15000; readTimeout = 15000
             setRequestProperty("Content-Type", "application/json")
             if (!token.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $token")
-            doOutput = true
+            doOutput = method != "GET"
         }
         try {
-            c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            if (method != "GET") c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val code = c.responseCode
             val stream = if (code in 200..299) c.inputStream else c.errorStream
             val raw = stream?.bufferedReader()?.use { it.readText() } ?: "{}"
