@@ -1,6 +1,6 @@
-# FamilyGuard — Version 1.1
+# FamilyGuard — Version 1.2
 
-A transparent, consent-based Android app-usage and notification-history prototype.
+A transparent, consent-based Android app-usage prototype with optional parent pairing and manual cloud reports.
 
 ## Included
 - Native Android app written in Kotlin.
@@ -10,7 +10,9 @@ A transparent, consent-based Android app-usage and notification-history prototyp
 - Notification history is stored locally on the Android device; no cloud connection or upload.
 - Notification text capture is OFF by default. When off, only app name and time are saved.
 - History is limited to the latest 200 records and can be cleared in the app.
-- Parent dashboard remains a demonstration with sample data only.
+- Optional parent dashboard pairing through the FamilyGuard Cloudflare Worker API. The phone user must approve pairing and manually press Sync; no automatic reporting runs in the background.
+- Remote reports contain today's screen-time totals, app names and package identifiers. Notification history and notification text are never uploaded.
+- Pairing uses a temporary 12-digit code (10-minute expiry), a random device credential and a separate parent token. Disconnect revokes the device credential and deletes the stored device/report row.
 - GitHub Actions workflow to compile a debug APK.
 
 ## Important notification privacy
@@ -27,13 +29,19 @@ To restore the launcher icon after choosing Yes, open `familyguard://restore` in
 The icon choice is stored locally. Hiding the icon does not enable Usage Access, Notification Access, notification text storage, or any remote monitoring. The app remains visible in Android Settings → Apps.
 
 ## Not included yet
-- Remote parent/child synchronization, account system, pairing, or cloud database.
+- Automatic/background synchronization, accounts, app blocking, or enforcement of screen-time limits.
 - App blocking or enforcement of screen-time limits.
 - Location tracking, camera/microphone access, hidden monitoring, or bypasses.
 - A real parent dashboard connection; its numbers are demo data only.
 
 ## Storage and privacy
-Usage statistics and notification history stay on the Android device. Nothing is uploaded. Clearing FamilyGuard app data or uninstalling the app removes its local records. There is no cloud backup or synchronization. Android's Notification Access can be revoked at any time in system settings.
+- Local usage statistics and notification history are read/stored on the Android device. Notification history is never sent to the server.
+- Remote sharing is optional. The phone user must explicitly approve pairing, then manually press **Sync report now**. There is no background or automatic reporting.
+- A remote report contains the date, total screen-time minutes, per-app minutes, app labels and Android package identifiers, plus a list of launchable app labels and package identifiers.
+- The Cloudflare D1 database stores the paired device record, hashes of device/parent credentials, pairing metadata, and the latest report JSON. The Worker does not store notification text, messages, passwords, location, camera or microphone data.
+- Disconnecting from the Android app deletes the paired device row and its latest report from the active D1 database. This is not a guarantee about any provider-level backup retention.
+- Device credentials are stored in the app's private Android storage. Android backup is disabled for this app. Uninstalling or clearing app data removes the local credentials and local history; it does not automatically revoke a cloud pairing.
+- Android's Usage Access and Notification Access can be revoked at any time in system settings.
 
 ## Build the APK from an iPhone
 1. Open this private GitHub repository in Safari.
