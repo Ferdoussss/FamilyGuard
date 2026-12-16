@@ -23,6 +23,8 @@ class HealthSyncWorker(
 
         return try {
             HealthSync.send(applicationContext, token)
+            applicationContext.getSharedPreferences("familyguard_remote", Context.MODE_PRIVATE)
+                .edit().putLong("last_health_sync", System.currentTimeMillis()).apply()
             Result.success()
         } catch (_: Exception) {
             if (runAttemptCount < 3) Result.retry() else Result.failure()
