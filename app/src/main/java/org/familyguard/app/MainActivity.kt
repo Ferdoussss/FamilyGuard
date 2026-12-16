@@ -124,11 +124,20 @@ class MainActivity : Activity() {
             .setPositiveButton("Disconnect") { _, _ ->
                 Thread {
                     try {
+                        // Do not clear local credentials until the server confirms revocation.
                         request("/api/pair/revoke", "POST", JSONObject(), prefs.getString("device_token", null))
-                    } catch (_: Exception) { }
-                    WorkManager.getInstance(this).cancelUniqueWork("familyguard-usage-sync")
-                    prefs.edit().remove("device_token").remove("pairing_code").remove("last_sync").putBoolean("paired", false).apply()
-                    runOnUiThread { details.text = "Disconnected. Automatic sharing is stopped." }
+                        WorkManager.getInstance(this).cancelUniqueWork("familyguard-usage-sync")
+                        WorkManager.getInstance(this).cancelUniqueWork("familyguard-usage-sync-now")
+                        prefs.edit().remove("device_token").remove("pairing_code")
+                            .remove("last_sync").putBoolean("paired", false).apply()
+                        runOnUiThread {
+                            details.text = "Disconnected. The server confirmed removal and automatic sharing is stopped."
+                        }
+                    } catch (e: Exception) {
+                        runOnUiThread {
+                            details.text = "Disconnect was not confirmed: ${e.message}. Your pairing information was kept; check the internet connection and try again."
+                        }
+                    }
                 }.start()
             }.show()
     }
