@@ -24,8 +24,28 @@ object NotificationHistoryStore {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_SAVE_CONTENT, false)
 
     fun setContentEnabled(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putBoolean(KEY_SAVE_CONTENT, enabled).apply()
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val editor = prefs.edit().putBoolean(KEY_SAVE_CONTENT, enabled)
+        if (!enabled) {
+            // Turning content storage off also removes text already collected.
+            val existing = try {
+                JSONArray(prefs.getString(KEY_RECORDS, "[]") ?: "[]")
+            } catch (_: Exception) {
+                JSONArray()
+            }
+            val sanitized = JSONArray()
+            for (index in 0 until existing.length()) {
+                val item = existing.optJSONObject(index) ?: continue
+                sanitized.put(JSONObject().apply {
+                    put("package", item.optString("package"))
+                    put("time", item.optLong("time"))
+                    put("title", "")
+                    put("text", "")
+                })
+            }
+            editor.putString(KEY_RECORDS, sanitized.toString())
+        }
+        editor.apply()
     }
 
     fun add(context: Context, packageName: String, timestamp: Long, title: String, text: String) {
