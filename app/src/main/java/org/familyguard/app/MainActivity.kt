@@ -76,9 +76,46 @@ class MainActivity : Activity() {
     private fun saveFirstRunChoice(accepted: Boolean) {
         try {
             SetupConsentStore.saveDecisionOnce(this, accepted)
-            if (accepted) initializeApp() else showSetupDeclined()
+            if (accepted) {
+                initializeApp()
+            } else {
+                stopSharingAfterDecline()
+                showSetupDeclined()
+            }
         } catch (e: Exception) {
             showSetupStorageError(e)
+        }
+    }
+
+    /**
+     * Declining first-run setup must also stop any work left by an older installation.
+     * Cancel local sync immediately, then ask the server to revoke the old pairing.
+     * If the network request fails, the encrypted credential is retained, but no
+     * local periodic or one-time sync work remains scheduled.
+     */
+    private fun stopSharingAfterDecline() {
+        WorkManager.getInstance(this).cancelUniqueWork("familyguard-usage-sync")
+        WorkManager.getInstance(this).cancelUniqueWork("familyguard-usage-sync-now")
+        prefs.edit()
+            .remove("pairing_code")
+            .remove("last_sync")
+            .putBoolean("paired", false)
+            .apply()
+
+        val token = try {
+            DeviceCredentialStore.getToken(this)
+        } catch (_: Exception) {
+            null
+        }
+        if (!token.isNullOrBlank()) {
+            Thread {
+                try {
+                    request("/api/pair/revoke", "POST", JSONObject(), token)
+                    DeviceCredentialStore.clearToken(this)
+                } catch (_: Exception) {
+                    // Keep the encrypted credential for audit/recovery; local sync is already stopped.
+                }
+            }.start()
         }
     }
 
