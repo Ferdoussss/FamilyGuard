@@ -7,9 +7,11 @@ This adapter is specifically for the deployed Worker schema inspected on 2026-12
 - Parent authentication hashes the existing parent bearer token and matches devices.parent_token_hash.
 - Device authentication hashes the existing device bearer token and matches devices.device_token_hash.
 - The migration adds only fg_* tables and foreign keys to devices(device_id). It does not alter existing device/report rows.
-- The migration is **not approved for production yet**: the original D1 table definition or an authoritative `PRAGMA table_info(devices)` plus `PRAGMA index_list(devices)` result proving `device_id` is PRIMARY KEY/UNIQUE is still required. The Worker’s `ON CONFLICT(device_id)` usage is suggestive, but is not a substitute for inspecting the deployed schema. Do not apply the migration until this is confirmed.
+- Production schema compatibility was confirmed by read-only D1 inspection on 2026-12-16: `devices.device_id` is `TEXT PRIMARY KEY`, `parent_token_hash` is `UNIQUE`, and the legacy `devices` and `pair_attempts` tables match the adapter assumptions. No production writes were made. The migration remains unapplied pending explicit production-migration approval.
+- The additive migration was also executed against an in-memory SQLite database using the exact inspected legacy `devices` definition; CI now includes tests for table creation, legacy report preservation, foreign-key rejection, and cascade deletion.
 - Screen-time timezone values are validated as supported IANA time-zone names; omitted values default to UTC.
 - Location is accepted only from the paired device token. The Android app must request and show OS location permission and a clear sharing status. No hidden tracking or silent collection.
+- Location reports older than the most recently stored timestamp are ignored for geofence evaluation, preventing delayed reports from generating misleading enter/exit alerts.
 - App/web policies are configuration delivered to the Android app. This backend cannot enforce them inside other apps or browsers.
 - Screen-time limits are configuration; the Android app must use Android UsageStats/foreground controls with user-visible permissions and enforce the limit locally.
 - Alerts are stored in the API/dashboard response. Push notifications are not implemented by this adapter.
