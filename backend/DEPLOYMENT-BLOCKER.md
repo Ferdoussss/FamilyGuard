@@ -1,28 +1,46 @@
-# Stage 2 deployment blocker — production architecture mismatch
+# FamilyGuard production deployment status
 
-The Stage 2 API layer in this branch is written against the Stage 1 schema supplied for this project (`parents`, `children`, `devices` with `child_id`/ `parent_id`, JWT bearer authentication, and the Stage 1 `requireParent` / `requireDevice` helpers).
+## Current production architecture
 
-A read-only inspection of the currently deployed `familyguard-api` Worker and its bound D1 database on 2026-12-16 found a different, older implementation:
+The deployed `familyguard-api` Worker uses the legacy v0.2.0 pairing and token-hash model, not the newer Stage 1 JWT schema under `backend/src`.
 
-- The deployed Worker uses routes such as `/api/pair/start`, `/api/pair/claim`, and `/api/report`.
-- Its D1 database currently has `devices(device_id, device_token_hash, parent_token_hash, pair_code_hash, pair_expires_at, consent_at, last_seen, report_json, created_at)` and `pair_attempts`.
-- The deployed database does not currently contain Stage 1 `parents`, `children`, `usage_snapshots`, or the Stage 1 device schema.
-- The supplied Stage 1 migration uses `CREATE TABLE IF NOT EXISTS devices`; applying it directly to this database would not replace the old `devices` table and would fail when Stage 1 indexes reference columns such as `child_id`.
+Read-only inspection of the bound D1 database on 2026-12-16 confirmed:
+- Existing tables: `devices` and `pair_attempts`.
+- `devices.device_id` is `TEXT PRIMARY KEY`.
+- `devices.parent_token_hash` is `UNIQUE`.
+- The legacy columns used by the existing pairing/report Worker are present.
 
-## Required before deployment
+Do not deploy the Stage 1 Worker or apply its `0001/0002` migrations to this legacy database. They expect a different schema.
 
-1. Choose and review a migration strategy: either preserve the existing legacy Worker/database and adapt Stage 2 to its token/device model, or create a separate Stage 1 database and deploy the complete Stage 1 Worker as a planned migration.
-2. Back up/export the existing D1 database before any schema migration.
-3. Test the selected migration on a separate staging database.
-4. Integrate Stage 1 source files and its exact `wrangler.toml` into this repository.
-5. Add the existing database name and deployment secrets to GitHub Actions only after the staging validation.
+## Selected Stage 2 integration
 
-No production D1 schema or deployed Worker was modified during Stage 2 development.
+The current Stage 2 PR preserves the deployed legacy Worker design:
+- Adapter: `backend/legacy-v02/stage2.js`
+- Integrated Worker candidate: `backend/legacy-v02/worker-integrated.js`
+- Additive migration: `backend/legacy-v02/0003_legacy_v02_stage2.sql`
+- Migration compatibility tests: `backend/legacy-v02/migration_test.py`
+- API validation tests: `backend/legacy-v02/stage2.test.mjs`
 
-## Production deployment gate
+The migration was executed against an in-memory SQLite database using the inspected legacy `devices` schema. Tests cover creation of all eight Stage 2 tables, preservation of an existing report, rejection of orphan child rows, and cascade deletion. The deployed production schema itself was inspected read-only; no production migration or Worker deployment has occurred.
 
-The GitHub Actions deployment workflow is intentionally gated: merging this PR or pushing to `main` runs tests only. The production migration and Worker deployment job runs only after a separate manual `workflow_dispatch` on `main` with `approve_production_deploy` explicitly set to `true`. Do not trigger that approval until staging validation is complete and the owner explicitly authorizes production rollout.
+## Required before production rollout
 
-## Scope notes
+1. Verify a restorable backup/export of the production D1 database.
+2. Verify that a genuinely free, isolated staging environment is available without billing or payment details. Do not create paid resources or enable billing.
+3. Apply the additive migration to staging and test legacy pairing/report routes plus every Stage 2 endpoint.
+4. Review the integrated Worker and Android client together.
+5. Obtain explicit owner approval before production rollout.
 
-The Stage 2 endpoints store and return policies; Android enforcement is not yet implemented. The location endpoint accepts explicit device location reports; the Android client still needs a visible permission/consent flow and reporting implementation. The screen-time dashboard depends on usage snapshots uploaded by the Android client.
+If free staging cannot be verified, stop before creating it. Do not substitute production for staging.
+
+## Deployment safety gate
+
+The GitHub Actions workflow is configured so a merge or push to `main` runs tests only. Its production migration and Worker deployment job requires a separate manual `workflow_dispatch` on `main` with `approve_production_deploy=true`. Do not trigger that manual approval without explicit owner authorization and completed staging validation.
+
+## Remaining implementation limits
+
+- Screen-time limits and app/web policies are stored and returned by the backend; Android-side enforcement is not implemented.
+- Android location permission, visible sharing controls, and location reporting are not implemented.
+- Geofence transition alerts are stored and returned by the dashboard API; push delivery and a dashboard alerts interface are not implemented.
+- Real-device verification is unavailable while no Android test phone is available.
+- No hidden monitoring, message-content collection, contact/call harvesting, stealth mode, or screen mirroring is part of this implementation.
