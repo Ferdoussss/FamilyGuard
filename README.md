@@ -51,6 +51,6 @@ GitHub Actions has usage limits on private repositories. Keep an eye on the acco
 
 A separate draft branch, `feature/remote-parent-dashboard`, contains the first implementation of consent-based remote reporting. It adds an iPhone-sized parent dashboard, a pairing/report API draft, and Android controls for explicit approval and manual synchronization.
 
-**Not live yet:** the API URL is intentionally blank in the Android app. No Cloudflare Worker or D1 database has been created, no child-device information has been uploaded, and the new APK has not been built or tested. Deployment is paused until the Cloudflare account's free-plan/billing status can be verified with read-only billing access. The feature branch has not been merged into `main`.
+**Backend deployed:** the public HTTPS Worker is `https://familyguard-api.hedi-jamshid420.workers.dev`, with the `family_guard` D1 database bound as `DB`. The Android API URL is configured on this feature branch. The API health endpoint and dashboard deployment were checked; no device has been paired and no device report has been uploaded. The feature branch remains separate from `main`.
 
 The first remote version is manual-sync only: the Android user taps **Sync report now**. The dashboard shows the latest uploaded report, not a live screen mirror.
