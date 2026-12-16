@@ -19,7 +19,7 @@ private const val FAMILYGUARD_API = "https://familyguard-api.hedi-jamshid420.wor
 class HealthSyncWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
         val prefs = applicationContext.getSharedPreferences("familyguard_v15", Context.MODE_PRIVATE)
-        val token = prefs.getString("device_token", null) ?: return Result.success()
+        val token = try { DeviceCredentialStore.getToken(applicationContext) } catch (_: Exception) { return Result.failure() } ?: return Result.success()
         return try {
             val appOps = applicationContext.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
             val allowed = appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,
