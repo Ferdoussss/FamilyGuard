@@ -10,7 +10,7 @@ Excluded by design: stealth or hidden operation, private message or notification
 
 ## Current architecture
 
-- Android: Kotlin app, application ID `org.familyguard.app`, version 1.5.0 / versionCode 5, minimum Android API 26.
+- Android: Kotlin app, application ID `org.familyguard.app`, version 1.6.0 / versionCode 6, minimum Android API 26.
 - Usage reporting: Android UsageStats after the device user grants Usage Access and completes parent pairing.
 - Sync: manual sync plus WorkManager network-constrained periodic work approximately every 6 hours; Android may defer background execution.
 - API: Cloudflare Worker `familyguard-api`; legacy bearer-token pairing/report routes remain compatible.
