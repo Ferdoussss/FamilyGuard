@@ -218,10 +218,9 @@ async function handleStage2(request, env, url = new URL(request.url)) {
   }
   if (path === "/api/dashboard" && method === "GET") {
     const device = await parentOr401(request, env); if (device instanceof Response) return device;
-    const [row, policies, location, alerts, usage, geofences] = await Promise.all([
+    const [row, policies, alerts, usage, geofences] = await Promise.all([
       env.DB.prepare("SELECT device_id,report_json,last_seen,consent_at FROM devices WHERE device_id=?").bind(device.device_id).first(),
       getPolicies(device.device_id,env),
-      env.DB.prepare("SELECT latitude,longitude,accuracy_m,recorded_at FROM fg_device_locations WHERE device_id=?").bind(device.device_id).first(),
       env.DB.prepare("SELECT id,alert_type,title,body,created_at,read_at FROM fg_alerts WHERE device_id=? ORDER BY created_at DESC LIMIT 30").bind(device.device_id).all(),
       env.DB.prepare("SELECT COALESCE(SUM(foreground_ms),0) AS total_ms FROM fg_usage_snapshots WHERE device_id=? AND usage_date=?")
         .bind(device.device_id,new Date().toISOString().slice(0,10)).first(),
@@ -230,7 +229,7 @@ async function handleStage2(request, env, url = new URL(request.url)) {
     let report = null; try { report = row?.report_json ? JSON.parse(row.report_json) : null; } catch {}
     return json({ ok: true, deviceId: row.device_id, consentAt: row.consent_at, lastSeen: row.last_seen,
       report, controls: policies, todayUsageMs: Number(usage?.total_ms || 0),
-      latestLocation: location || null, alerts: alerts.results || [], activeGeofences: geofences?.count || 0 });
+      alerts: alerts.results || [], activeGeofences: geofences?.count || 0 });
   }
   return null;
 }
