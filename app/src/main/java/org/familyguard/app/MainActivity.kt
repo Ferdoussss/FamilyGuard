@@ -18,6 +18,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
 import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
@@ -349,7 +350,7 @@ class MainActivity : android.app.Activity() {
                 }
             } catch (error: Exception) {
                 runOnUiThread {
-                    remoteStatus.text = "Could not create pairing code: \${error.message ?: "Network error"}"
+                    remoteStatus.text = "Could not create pairing code: ${error.message ?: "Network error"}"
                     Toast.makeText(this, "Pairing failed. Check your internet and try again.", Toast.LENGTH_LONG).show()
                 }
             }
@@ -380,7 +381,7 @@ class MainActivity : android.app.Activity() {
                 }
             } catch (error: Exception) {
                 runOnUiThread {
-                    remoteStatus.text = "Report not sent: \${error.message ?: "Network error"}"
+                    remoteStatus.text = "Report not sent: ${error.message ?: "Network error"}"
                     Toast.makeText(this, "Sync failed. The device may not be paired yet.", Toast.LENGTH_LONG).show()
                 }
             }
@@ -414,7 +415,7 @@ class MainActivity : android.app.Activity() {
                         }
                     } catch (error: Exception) {
                         runOnUiThread {
-                            remoteStatus.text = "Could not confirm disconnection: \${error.message ?: "Network error"}"
+                            remoteStatus.text = "Could not confirm disconnection: ${error.message ?: "Network error"}"
                             Toast.makeText(this, "Disconnection was not confirmed. Please retry while online.", Toast.LENGTH_LONG).show()
                         }
                     }
