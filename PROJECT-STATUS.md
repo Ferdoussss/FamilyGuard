@@ -39,7 +39,7 @@ Excluded by design: stealth or hidden operation, notification/message contents, 
 
 ## Pull requests
 - PR #4 — Stage 2 backend and parent dashboard: https://github.com/Ferdoussss/FamilyGuard/pull/4 (open, not merged; latest checked as mergeable).
-- PR #6 — Android pairing and usage sync: https://github.com/Ferdoussss/FamilyGuard/pull/6 (draft; latest checked as not mergeable).
+- PR #6 — Android pairing and usage sync: https://github.com/Ferdoussss/FamilyGuard/pull/6 (draft; latest GitHub PR check reports mergeable).
 - PR #7 — UTC usage-day and sync-state correction: https://github.com/Ferdoussss/FamilyGuard/pull/7 (draft; based on PR #6; latest checked as mergeable).
 - PR #8 — Android Keystore credential encryption: https://github.com/Ferdoussss/FamilyGuard/pull/8 (draft; based on PR #7; Android build and backend CI passed; physical-device validation remains pending).
 - All remain unmerged. No PR merge, production migration, or Worker deployment has been performed.
@@ -68,7 +68,7 @@ Excluded by design: stealth or hidden operation, notification/message contents, 
 - No analytics or advertising were added.
 
 ## Pending steps
-1. Resolve PR ordering: PR #4 must be reviewed/merged before the Android integration PR can be reassessed; PR #6 is currently reported by GitHub as not mergeable, and PR #7 is based on PR #6. PR #8 is based on PR #7.
+1. Resolve PR ordering: PR #4, #6, #7 and #8 are all reported mergeable by the latest GitHub PR fetch. They remain separate and ordered: #4 targets main; #6 targets #4's branch; #7 targets #6's branch; #8 targets #7's branch. Review and merge in that dependency order only after required approvals. PR #8 is based on PR #7.
 2. Confirm Cloudflare account plan and Afghanistan connectivity without adding a payment method or enabling billing.
 3. Create a non-production staging environment only if a genuinely free option is verified.
 4. Run the additive migration and integrated Worker in staging; test pairing, authorization, usage uploads, policy writes, dashboard and disconnect.
