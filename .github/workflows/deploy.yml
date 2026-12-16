@@ -1,0 +1,112 @@
+name: FamilyGuard API tests and deploy
+
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/deploy.yml"
+  push:
+    branches: ["main"]
+    paths:
+      - "backend/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+    inputs:
+      approve_production_deploy:
+        description: "Explicitly approve applying the D1 migration and deploying the production Worker."
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm install --no-audit --no-fund
+      - run: npm run check
+      - run: npm test
+      - name: Check embedded dashboard JavaScript
+        working-directory: .
+        run: |
+          python3 - <<'PY'
+          import json
+          import pathlib
+          source = pathlib.Path("backend/legacy-v02/worker-integrated.js").read_text()
+          marker = "const DASHBOARD_HTML = "
+          start = source.find(marker)
+          if start < 0:
+              raise SystemExit("Dashboard HTML declaration not found")
+          start += len(marker)
+          if start >= len(source) or source[start] != '"':
+              raise SystemExit("Dashboard HTML is not a quoted string")
+          end = start + 1
+          escaped = False
+          while end < len(source):
+              char = source[end]
+              if escaped:
+                  escaped = False
+              elif char == "\\":
+                  escaped = True
+              elif char == '"':
+                  break
+              end += 1
+          if end >= len(source):
+              raise SystemExit("Unterminated dashboard HTML string")
+          html = json.loads(source[start:end + 1])
+          if "\\nasync function loadStage2Dashboard" in html:
+              raise SystemExit("Dashboard contains a literal escaped newline before its Stage 2 function")
+          script_start = html.rfind("<script>")
+          script_end = html.rfind("</script>")
+          if script_start < 0 or script_end <= script_start:
+              raise SystemExit("Dashboard script block not found")
+          pathlib.Path("/tmp/familyguard-dashboard.js").write_text(
+              html[script_start + len("<script>"):script_end]
+          )
+          PY
+          node --check /tmp/familyguard-dashboard.js
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.approve_production_deploy
+    needs: test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm install --no-audit --no-fund
+      - name: Verify Stage 1 source and deployment settings
+        env:
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_NAME: ${{ secrets.CLOUDFLARE_D1_DATABASE_NAME }}
+        run: |
+          test -f src/index.js || (echo "Stage 1 backend source is missing from backend/src"; exit 1)
+          test -f wrangler.toml || (echo "Add the existing Stage 1 wrangler.toml; do not replace its D1 ID"; exit 1)
+          test -n "$CF_API_TOKEN" || (echo "Missing CLOUDFLARE_API_TOKEN secret"; exit 1)
+          test -n "$CF_ACCOUNT_ID" || (echo "Missing CLOUDFLARE_ACCOUNT_ID secret"; exit 1)
+          test -n "$D1_DATABASE_NAME" || (echo "Missing CLOUDFLARE_D1_DATABASE_NAME secret"; exit 1)
+      - name: Apply additive D1 migration
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_NAME: ${{ secrets.CLOUDFLARE_D1_DATABASE_NAME }}
+        run: npx wrangler d1 migrations apply "$D1_DATABASE_NAME" --remote
+      - name: Deploy Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy

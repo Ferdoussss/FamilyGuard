@@ -1,0 +1,17 @@
+# Merge these settings into the existing Stage 1 backend/wrangler.toml.
+# Keep the existing Worker name and D1 database ID.
+name = "familyguard-api"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "familyguard-db"
+database_id = "REPLACE_WITH_EXISTING_STAGE1_DATABASE_ID"
+
+[observability]
+enabled = true
+
+[vars]
+ENVIRONMENT = "production"
