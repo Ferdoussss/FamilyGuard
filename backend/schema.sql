@@ -16,3 +16,10 @@ CREATE TABLE IF NOT EXISTS devices (
 
 CREATE INDEX IF NOT EXISTS idx_devices_pair_code ON devices(pair_code_hash);
 CREATE INDEX IF NOT EXISTS idx_devices_parent_token ON devices(parent_token_hash);
+
+-- Short-lived pairing-code attempt limiter (stores only a hash of the requester IP).
+CREATE TABLE IF NOT EXISTS pair_attempts (
+  ip_hash TEXT PRIMARY KEY,
+  window_start INTEGER NOT NULL,
+  attempts INTEGER NOT NULL
+);
