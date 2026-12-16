@@ -1,51 +1,107 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f5f7fb">
-<title>FamilyGuard — Parent Dashboard Prototype</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101b36"><title>FamilyGuard · Parent dashboard</title>
 <style>
-:root{font-family:system-ui,-apple-system,sans-serif;color:#172033;background:#f5f7fb}
-*{box-sizing:border-box}body{margin:0}.wrap{max-width:920px;margin:auto;padding:24px 16px 48px}
-header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:8px 0 24px}
-h1{font-size:28px;margin:0;color:#172554}h2{font-size:18px;margin:0 0 14px}
-small,.muted{color:#64748b}.pill{background:#fff7ed;color:#9a3412;padding:7px 11px;border-radius:20px;font-size:12px;font-weight:700}
-.card{background:white;border:1px solid #e2e8f0;border-radius:18px;padding:20px;margin:14px 0;box-shadow:0 6px 20px #0f172a08}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.metric{background:#f8fafc;border-radius:14px;padding:15px}.metric strong{display:block;font-size:25px;margin-top:6px}
-.bar{height:10px;background:#e2e8f0;border-radius:20px;overflow:hidden;margin:12px 0}.bar span{display:block;height:100%;width:62%;background:#2563eb}
-button{border:0;border-radius:12px;background:#1d4ed8;color:white;font-weight:700;padding:12px 16px;font-size:14px}
-.notice{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;padding:14px;border-radius:12px;line-height:1.5}
-.row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #f1f5f9}
-@media(max-width:560px){.grid{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}}
-</style>
-</head>
-<body>
-<div class="wrap">
-<header><div><h1>FamilyGuard</h1><small>Parent dashboard · prototype</small></div><span class="pill">DEMO DATA ONLY</span></header>
-<div class="notice"><b>Not connected to a child device.</b> The figures below are sample data to demonstrate the interface. Remote pairing and synchronization have not been implemented.</div>
-<section class="card">
-<h2>Child device</h2>
-<div class="row"><span>Device</span><b>Example Android phone</b></div>
-<div class="row"><span>Connection</span><b class="muted">Not paired</b></div>
-<div class="row"><span>Last report</span><b class="muted">No real report received</b></div>
-</section>
-<section class="card">
-<h2>Today's overview (sample)</h2>
-<div class="grid"><div class="metric"><small>Screen time</small><strong>2h 14m</strong></div><div class="metric"><small>Daily target</small><strong>3h 00m</strong></div></div>
-<div class="bar"><span></span></div><small>Sample progress only — not measured from a device.</small>
-</section>
-<section class="card">
-<h2>Sample app activity</h2>
-<div class="row"><span>Video app</span><b>48 min</b></div><div class="row"><span>Learning app</span><b>42 min</b></div><div class="row"><span>Browser</span><b>31 min</b></div><div class="row"><span>Other apps</span><b>13 min</b></div>
-</section>
-<section class="card">
-<h2>Next development steps</h2>
-<p class="muted">Secure device pairing, parent authentication, encrypted report upload, and remote synchronization will be added only after the free hosting and data-storage option is verified.</p>
-<button type="button" onclick="alert('This is a visual prototype. No remote controls are active.')">Test dashboard button</button>
-</section>
-<footer><small>FamilyGuard v1.0 · English · Prototype only</small></footer>
-</div>
-</body>
-</html>
+:root{color-scheme:dark;--bg:#0b1224;--panel:#131f39;--line:#293957;--text:#f4f7ff;--muted:#9aabc7;--blue:#83adff;--green:#55d6a0;font-family:system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#243b68 0,transparent 45%),var(--bg);color:var(--text);min-height:100vh}
+.wrap{max-width:980px;margin:auto;padding:26px 18px 50px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px}
+.brand{display:flex;align-items:center;gap:12px}.mark{width:46px;height:46px;border-radius:15px;background:linear-gradient(145deg,#8cb7ff,#536fe0);display:grid;place-items:center;color:#09152c;font-size:24px;font-weight:900}
+h1{font-size:22px;margin:0}.sub{font-size:12px;color:var(--muted);margin-top:4px}.state{font-size:11px;border:1px solid var(--line);padding:8px 11px;border-radius:30px;color:var(--muted)}
+.hero{border:1px solid #344b73;background:linear-gradient(120deg,#1b3157,#142440 70%);border-radius:22px;padding:23px;margin:18px 0 16px;display:flex;justify-content:space-between;align-items:center;gap:20px}
+.hero h2{margin:0 0 7px;font-size:20px}.hero p{margin:0;color:#b7c7e3;font-size:13px;line-height:1.55}.orb{width:60px;height:60px;flex:none;border-radius:20px;background:#ffffff12;display:grid;place-items:center;font-size:28px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}.card,.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;min-width:0}
+.metric-label{font-size:12px;color:var(--muted)}.metric{font-size:28px;font-weight:750;margin:9px 0 3px}.hint{font-size:11px;color:var(--muted)}
+.section{margin-top:18px}.section-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}.section h3{font-size:15px;margin:0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #253450}.row:last-child{border:0}.row small{display:block;color:var(--muted);font-size:11px;margin-top:4px}.row strong{font-size:13px}
+.empty{padding:26px 12px;text-align:center;color:var(--muted);font-size:13px;line-height:1.6}
+button,input{font:inherit}button{border:0;border-radius:12px;padding:12px 16px;background:linear-gradient(135deg,#8db7ff,#6388f4);color:#07152d;font-weight:750;cursor:pointer}button.secondary{background:#263958;color:#e4edff;border:1px solid #3a5277}button.danger{background:#432b3a;color:#ffb4b4;border:1px solid #744355}button:disabled{opacity:.45;cursor:not-allowed}
+input{width:100%;background:#0d1830;border:1px solid #344968;border-radius:12px;padding:14px;color:var(--text);outline:none}input:focus{border-color:var(--blue)}
+.pair{display:flex;gap:10px;margin-top:12px}.pair input{max-width:230px;letter-spacing:4px;font-size:18px;font-weight:700}
+.notice{font-size:12px;line-height:1.6;color:#b9c8e2;background:#182944;border:1px solid #344b6e;padding:13px 15px;border-radius:13px;margin-top:14px}.notice b{color:#fff}.msg{font-size:12px;margin-top:12px;color:#ffc66d;min-height:18px}
+[hidden]{display:none!important}footer{color:#7184a3;font-size:11px;margin-top:24px;text-align:center}
+@media(max-width:620px){.wrap{padding:20px 13px 38px}.hero{padding:19px}.orb{width:50px;height:50px}.grid{grid-template-columns:1fr}.metric{font-size:25px}.top{align-items:flex-start}.pair{flex-direction:column}.pair input{max-width:none}.pair button{width:100%}}
+</style></head>
+<body><main class="wrap">
+<header class="top"><div class="brand"><div class="mark">F</div><div><h1>FamilyGuard</h1><div class="sub">PARENT DASHBOARD · REMOTE REPORTS</div></div></div><span class="state" id="connection">NOT CONNECTED</span></header>
+<section class="hero"><div><h2>Stay informed. Stay connected.</h2><p>View the latest screen-time report shared by your paired Android device.<br>Reports refresh when the device synchronizes.</p></div><div class="orb">⌁</div></section>
+<section class="panel" id="pairPanel"><div class="section-head"><h3>Connect an Android device</h3><span class="state">PAIRING</span></div>
+<p class="sub" style="font-size:13px;line-height:1.6">On the Android phone, open FamilyGuard, review the sharing notice, and choose <b>Allow parent connection</b>. Enter the 8-digit code shown on that phone.</p>
+<div class="pair"><input id="pairCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="8-digit code" aria-label="8-digit pairing code"><button id="pairBtn">Connect device</button></div><div class="msg" id="pairMsg" role="status"></div>
+<div class="notice"><b>Privacy:</b> screen-time totals, app names and package identifiers are sent to the configured cloud database after the Android user approves pairing. Only the latest report is retained. Disconnecting deletes the paired record and latest report.</div></section>
+<section id="connectedPanel" hidden>
+<div class="grid"><article class="card"><div class="metric-label">Today's screen time</div><div class="metric" id="totalTime">—</div><div class="hint">Reported by Android</div></article><article class="card"><div class="metric-label">Installed apps</div><div class="metric" id="installedCount">—</div><div class="hint">Launchable apps reported</div></article><article class="card"><div class="metric-label">Last synchronization</div><div class="metric" id="lastSync">—</div><div class="hint" id="deviceId">Device</div></article></div>
+<section class="section"><div class="section-head"><h3>App usage today</h3><button class="secondary" id="refreshBtn">Refresh</button></div><div class="panel" id="usageList"><div class="empty">No report received yet.</div></div></section>
+<section class="section"><div class="section-head"><h3>Installed apps</h3><span class="state" id="appsCount">0 apps</span></div><div class="panel" id="appsList"><div class="empty">No app list received yet.</div></div></section>
+<div class="section-head" style="margin-top:18px"><span class="sub" id="reportDate">Waiting for first report</span><button class="danger" id="disconnectBtn">Disconnect device</button></div></section>
+<footer>FamilyGuard · Consent-based monitoring · No ads or analytics</footer></main>
+<script>
+const $ = id => document.getElementById(id);
+let parentToken = localStorage.getItem("familyguard_parent_token") || "";
+async function call(path, options={}) {
+  const headers = Object.assign({"Content-Type":"application/json"}, options.headers || {});
+  if (parentToken) headers.Authorization = "Bearer " + parentToken;
+  const response = await fetch(path, Object.assign({}, options, {headers}));
+  const data = await response.json().catch(()=>({error:"Invalid server response"}));
+  if (!response.ok) throw new Error(data.error || "Request failed (" + response.status + ")");
+  return data;
+}
+function duration(minutes) {
+  const n=Math.max(0,Number(minutes)||0),h=Math.floor(n/60),m=n%60;
+  return h ? h+"h "+m+"m" : m+"m";
+}
+function showPaired(paired) {
+  $("pairPanel").hidden=paired;$("connectedPanel").hidden=!paired;
+  $("connection").textContent=paired?"PAIRED DEVICE":"NOT CONNECTED";
+}
+async function connect() {
+  const code=$("pairCode").value.trim();
+  if(!/^\d{8}$/.test(code)){$("pairMsg").textContent="Enter all 8 digits.";return;}
+  $("pairBtn").disabled=true;$("pairMsg").textContent="Connecting securely…";
+  try {
+    const data=await call("/api/pair/claim",{method:"POST",body:JSON.stringify({code})});
+    parentToken=data.parentToken;localStorage.setItem("familyguard_parent_token",parentToken);
+    $("pairMsg").textContent="Device paired. Loading report…";showPaired(true);await refresh();
+  } catch(e){$("pairMsg").textContent=e.message;}
+  finally{$("pairBtn").disabled=false;}
+}
+function renderRows(target,items,showTime) {
+  const box=$(target);box.innerHTML="";
+  if(!items||!items.length){box.innerHTML='<div class="empty">No data reported yet.</div>';return;}
+  items.forEach(item=>{
+    const row=document.createElement("div");row.className="row";
+    const left=document.createElement("div"),name=document.createElement("strong"),sub=document.createElement("small");
+    name.textContent=item.label||"App";sub.textContent=item.packageName||"";left.append(name,sub);row.append(left);
+    if(showTime){const right=document.createElement("strong");right.textContent=duration(item.minutes);row.append(right);}
+    box.append(row);
+  });
+}
+async function refresh() {
+  $("refreshBtn").disabled=true;
+  try {
+    const data=await call("/api/report"),r=data.report;
+    $("deviceId").textContent="ID: "+data.deviceId;
+    $("lastSync").textContent=data.lastSeen?new Date(data.lastSeen*1000).toLocaleString():"Not yet";
+    $("reportDate").textContent=r?"Report date: "+(r.date||"Today"):"Waiting for first report";
+    if(!r)return;
+    $("totalTime").textContent=duration(r.totalMinutes);
+    $("installedCount").textContent=(r.installedApps||[]).length;
+    $("appsCount").textContent=(r.installedApps||[]).length+" apps";
+    renderRows("usageList",r.usage||[],true);renderRows("appsList",r.installedApps||[],false);
+  } catch(e) {
+    $("connection").textContent="CONNECTION ERROR";
+    if(e.message.includes("authorization")||e.message.includes("paired")){localStorage.removeItem("familyguard_parent_token");parentToken="";showPaired(false);}
+    alert(e.message);
+  } finally {$("refreshBtn").disabled=false;}
+}
+async function disconnect() {
+  if(!confirm("Disconnect this Android device and delete its stored latest report?"))return;
+  try{await call("/api/pair",{method:"DELETE"});localStorage.removeItem("familyguard_parent_token");parentToken="";showPaired(false);}
+  catch(e){alert(e.message);}
+}
+$("pairBtn").addEventListener("click",connect);
+$("pairCode").addEventListener("input",e=>{e.target.value=e.target.value.replace(/\D/g,"").slice(0,8);});
+$("refreshBtn").addEventListener("click",refresh);$("disconnectBtn").addEventListener("click",disconnect);
+if(parentToken){showPaired(true);refresh().catch(()=>showPaired(false));}else showPaired(false);
+</script></body></html>
