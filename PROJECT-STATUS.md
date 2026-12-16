@@ -43,13 +43,13 @@ Excluded by design: stealth or hidden operation, private message or notification
 - Android UI has a visible privacy explanation, Usage Access settings action, pairing/sync status, manual controls and disconnect action.
 - First launch now requires a clear YES/NO setup decision. The app states that its launcher icon always remains visible. YES continues to the normal setup; NO declines setup and stops usage sharing. The decision is encrypted with an Android Keystore AES-GCM key and saved once for the installation; there is no in-app control to change it. This choice does not hide, rename or otherwise conceal the app.
 
-## First-run consent implementation (pending CI)
+## First-run consent implementation (merged PR #15)
 
 - Added `SetupConsentStore.kt`, which encrypts the accepted/declined setup decision using AES-GCM and a dedicated Android Keystore key alias.
 - MainActivity checks the saved decision before building the normal app UI or scheduling sync.
 - The first-run dialog cannot be dismissed without choosing YES or NO. YES opens the existing visible app; NO shows a setup-declined screen, cancels local scheduled sync (including work left by an earlier install), and attempts to revoke any existing server pairing. If revocation fails, the encrypted credential is retained, but local sync remains cancelled. The background worker also checks the saved consent before sending usage data and rechecks immediately before uploads.
 - The launcher activity and normal launcher icon remain present for both choices. No alternate hidden launch mechanism or visibility toggle is implemented.
-- Automated build and runtime verification are pending for this change.
+- PR #15 merged as commit `23ced6ac8438a9034bc84391b299ab9981798dc4`. CI run `49901592838` passed the integrated Worker JavaScript syntax check, Android debug APK build and artifact upload. The build artifact was downloaded and archive/APK integrity checks passed. Real-device runtime testing of first-run acceptance, decline and persistence is still pending.
 
 ## Real-device validation reported by the owner
 
@@ -84,6 +84,7 @@ Not yet tested on a real device: automatic/background sync timing, disconnect/re
 - PR #13 workflow run 49887832459 passed all steps, including Worker JavaScript syntax check, Android debug APK build and artifact upload.
 - Post-merge `main` workflow run 49888181701 completed successfully, including the Android debug APK build and artifact upload.
 - PR #13 APK archive integrity was checked; the APK file was successfully extracted.
+- PR #15 workflow run `49901592838` passed all steps, including Worker JavaScript syntax check, Android debug APK build and artifact upload. Artifact `17047557513` was downloaded; ZIP integrity and APK archive integrity checks passed. APK SHA-256: `cec71c721e256195ee62f8bb41a825aa85185037b41a12ec1c41067b85109b07`.
 - Earlier backend CI run 49880612625 passed backend checks/tests and dashboard JavaScript syntax; production deploy was skipped.
 - Earlier Stage 2 migration tests passed in CI and against an in-memory SQLite database: eight Stage 2 tables created, legacy report preserved, orphan foreign keys rejected and cascade deletion verified.
 - These CI checks validate compilation and automated checks, not every Android runtime behavior.
