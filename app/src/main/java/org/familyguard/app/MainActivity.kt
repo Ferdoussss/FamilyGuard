@@ -114,7 +114,7 @@ class MainActivity : android.app.Activity() {
         privacyCard.addView(text("Your family's privacy matters", 16f, true, ink))
         privacyCard.addView(space(4))
         privacyCard.addView(text(
-            "Screen-time data stays on this phone unless its user explicitly approves parent pairing and manually taps Sync. Notification history and message contents are never uploaded.",
+            "Screen-time data stays on this phone unless its user approves parent pairing and chooses manual sync or separately enables automatic sync. Notification history and notification contents are never uploaded.",
             13f, false, 0xFF475569.toInt()
         ))
         root.addView(privacyCard, matchWrap())
@@ -139,9 +139,9 @@ class MainActivity : android.app.Activity() {
         root.addView(space(14))
 
         val remoteCard = card()
-        remoteCard.addView(sectionTitle("Parent dashboard connection", "OPTIONAL • MANUAL SYNC"))
+        remoteCard.addView(sectionTitle("Parent dashboard connection", "OPTIONAL • CONTROLLED SYNC"))
         remoteCard.addView(text(
-            "Pairing requires the phone user's approval. A report contains screen-time totals, app names and package identifiers only. Notification history, notification text, messages and passwords are never uploaded. Nothing syncs automatically.",
+            "Pairing requires the phone user's approval. Reports contain screen-time totals, app names and package identifiers only. Notification history, notification text, messages and passwords are never uploaded. Automatic sync is off until separately enabled here.",
             13f, false, muted
         ))
         remoteCard.addView(space(10))
@@ -277,7 +277,7 @@ class MainActivity : android.app.Activity() {
         })
         root.addView(notificationCard, matchWrap())
         root.addView(space(18))
-        root.addView(text("FamilyGuard 1.2  •  Consent-based manual sync", 12f, true, muted).apply {
+        root.addView(text("FamilyGuard 1.3  •  Consent-based sync", 12f, true, muted).apply {
             gravity = Gravity.CENTER
         })
     }
@@ -355,8 +355,8 @@ class MainActivity : android.app.Activity() {
             .setMessage(
                 "If you continue, FamilyGuard will create a temporary 12-digit pairing code. " +
                     "After the parent dashboard claims it, you may manually send screen-time totals, " +
-                    "app names and package identifiers. No notification history, message text, passwords, " +
-                    "location, camera or microphone data is sent. Reports are never sent automatically. " +
+                    "app names and package identifiers, or separately enable automatic screen-time sync. " +
+                    "No notification history, message text, passwords, location, camera or microphone data is sent. " +
                     "You can disconnect from this screen at any time.\n\nOnly continue if you are the phone user " +
                     "and freely agree to this sharing."
             )
@@ -468,15 +468,11 @@ class MainActivity : android.app.Activity() {
 
     private fun refreshNotificationHistory() {
         val allowed = hasNotificationAccess()
-        notificationStatus.text = if (allowed) "● Notification Access is enabled" else "○ Notification Access is not enabled"
-        if (!allowed) {
-            notificationReport.text = "Enable FamilyGuard in Android's Notification Access settings. Only notifications received after access is enabled can be recorded."
-            return
-        }
+        notificationStatus.text = if (allowed) "● Notification Access is enabled" else "○ Notification Access is off; Android notification capture needs permission. App install/update events can still appear."
 
         val records = NotificationHistoryStore.getAll(this)
         if (records.isEmpty()) {
-            notificationReport.text = "No notification records yet. New notifications may take a moment to appear. Records stay on this phone."
+            notificationReport.text = if (allowed) "No notification records yet. New notifications may take a moment to appear. App install/update events are also recorded here. Records stay on this phone." else "No app events recorded yet. Enable Notification Access to capture posted notifications. App install/update events can still be recorded locally."
             return
         }
 
