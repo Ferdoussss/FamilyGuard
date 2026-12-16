@@ -21,6 +21,11 @@ async function bodyOf(request) {
   try { return JSON.parse(raw || "{}"); } catch { throw new Error("Invalid JSON body."); }
 }
 function id() { return crypto.randomUUID(); }
+function validTimeZone(value) {
+  if (typeof value !== "string" || !value || value.length > 64) return false;
+  try { new Intl.DateTimeFormat("en-US", { timeZone: value }).format(0); return true; }
+  catch { return false; }
+}
 export function validPackage(value) { return typeof value === "string" && /^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$/.test(value) && value.length <= 200; }
 export function validDomain(value) {
   if (typeof value !== "string" || value.length > 253) return false;
@@ -74,7 +79,9 @@ export async function handleStage2(request, env, url = new URL(request.url)) {
     if (method !== "POST") return fail("Method not allowed.", 405);
     let b; try { b = await bodyOf(request); } catch (e) { return fail(e.message); }
     if (!Number.isInteger(b.dailyLimitMinutes) || b.dailyLimitMinutes < 1 || b.dailyLimitMinutes > 1440) return fail("dailyLimitMinutes must be an integer from 1 to 1440.");
-    const timezone = typeof b.timezone === "string" && b.timezone.length <= 64 ? b.timezone : "UTC", now = nowSec();
+    const timezone = b.timezone === undefined ? "UTC" : b.timezone;
+    if (!validTimeZone(timezone)) return fail("timezone must be a valid IANA time-zone name.");
+    const now = nowSec();
     await env.DB.prepare("INSERT INTO fg_screen_time_limits(device_id,daily_limit_minutes,timezone,updated_at) VALUES(?,?,?,?) ON CONFLICT(device_id) DO UPDATE SET daily_limit_minutes=excluded.daily_limit_minutes,timezone=excluded.timezone,updated_at=excluded.updated_at")
       .bind(device.device_id, b.dailyLimitMinutes, timezone, now).run();
     return json({ ok: true, dailyLimitMinutes: b.dailyLimitMinutes, timezone, updatedAt: now });
