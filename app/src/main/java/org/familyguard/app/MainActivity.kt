@@ -28,6 +28,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
@@ -69,7 +70,7 @@ class MainActivity : Activity() {
         root.addView(button("Open Usage Access settings") {
             startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
         })
-        root.addView(button("Refresh today's usage") { refresh() })
+        root.addView(button("Refresh today's usage (UTC day)") { refresh() })
         root.addView(space(12))
         root.addView(label("Parent connection", 20f, true))
         details = label("Not paired. No information is being uploaded.", 14f, false)
@@ -78,7 +79,7 @@ class MainActivity : Activity() {
         root.addView(button("Sync usage now") { SyncScheduler.enqueueNow(this) })
         root.addView(button("Disconnect this phone") { disconnect() })
         root.addView(space(12))
-        root.addView(label("Today's app usage", 20f, true))
+        root.addView(label("App usage (UTC day)", 20f, true))
         root.addView(card("Local usage report", "Grant Usage Access in Android Settings, then tap Refresh. Automatic sharing runs every 6 hours while paired and online. Android may delay background work to save battery."))
     }
 
@@ -151,13 +152,14 @@ class MainActivity : Activity() {
         status.text = if (allowed) "Usage Access: granted" else "Usage Access: not granted"
         if (!allowed) return
         val manager = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-        val start = Calendar.getInstance().apply {
+        // Match the backend UTC usage_date so local and dashboard totals use the same day.
+        val start = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
             set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
         }.timeInMillis
         val stats = manager.queryAndAggregateUsageStats(start, System.currentTimeMillis())?.values ?: emptyList()
         val total = stats.filter { it.packageName != packageName }.sumOf { it.totalTimeInForeground }
-        status.text = "Usage Access: granted • Today's recorded app time: ${duration(total)}"
+        status.text = "Usage Access: granted • UTC-day app time: ${duration(total)}"
         if (isPaired()) {
             val last = prefs.getLong("last_sync", 0L)
             details.text = if (last == 0L) "Paired. Waiting for first successful usage sync."
