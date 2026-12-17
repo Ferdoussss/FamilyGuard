@@ -11,8 +11,8 @@ android {
         applicationId = "org.familyguard.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.6.1"
+        versionCode = 8
+        versionName = "1.7.0"
     }
 
     buildTypes {
@@ -32,4 +32,5 @@ android {
 
 dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.0")
+    testImplementation("junit:junit:4.13.2")
 }

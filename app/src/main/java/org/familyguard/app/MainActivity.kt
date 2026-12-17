@@ -1,13 +1,16 @@
 package org.familyguard.app
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.AppOpsManager
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
@@ -29,10 +32,16 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 private const val API = "https://familyguard-api.hedi-jamshid420.workers.dev"
+private const val REQUEST_CATEGORY = 41
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var details: TextView
+    private lateinit var sharingStatus: TextView
+    private lateinit var notificationsButton: Button
+    private lateinit var callsButton: Button
+    private lateinit var smsButton: Button
+    private var pendingCategory: String? = null
     private val prefs by lazy { getSharedPreferences("familyguard_v15", Context.MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -96,6 +105,7 @@ class MainActivity : Activity() {
     private fun stopSharingAfterDecline() {
         WorkManager.getInstance(this).cancelUniqueWork("familyguard-usage-sync")
         WorkManager.getInstance(this).cancelUniqueWork("familyguard-usage-sync-now")
+        EventScheduler.cancel(this)
         prefs.edit()
             .remove("pairing_code")
             .remove("last_sync")
@@ -160,6 +170,7 @@ class MainActivity : Activity() {
         buildUi()
         refresh()
         if (isPaired()) SyncScheduler.schedule(this)
+        if (CollectorConsent.anyEnabled(this)) EventScheduler.schedule(this)
     }
 
     private fun buildUi() {
@@ -182,7 +193,7 @@ class MainActivity : Activity() {
         root.addView(space(18))
         root.addView(card(
             "Your privacy comes first",
-            "This app shares app-usage summaries only after the phone user starts pairing and the parent claims the one-time code. It does not collect a full installed-app list, message or notification contents, contacts, calls, photos, passwords, or location."
+            "This app shares only the categories switched on below, and only after the phone user starts pairing and the parent claims the one-time code. Every category is off until the phone user turns it on. Banking, authenticator and password-manager apps are always skipped, and one-time codes are replaced before anything leaves the phone. FamilyGuard never hides itself."
         ))
         root.addView(space(18))
 
@@ -193,6 +204,25 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
         })
         root.addView(button("Refresh today's usage (UTC)") { refresh() })
+
+        root.addView(space(20))
+        root.addView(sectionTitle("What this phone shares"))
+        sharingStatus = label("", 13f, false)
+        root.addView(card("Activity categories", sharingStatus))
+        notificationsButton = button("Notifications: off") { toggleNotifications() }
+        root.addView(notificationsButton)
+        callsButton = button("Call log: off") { toggleCalls() }
+        root.addView(callsButton)
+        smsButton = button("SMS: off") { toggleSms() }
+        root.addView(smsButton)
+        root.addView(button("Open notification access settings") {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        })
+        root.addView(label(
+            "Each category is off until someone using this phone turns it on and confirms what is collected. Turning a category off stops collection immediately. The parent dashboard can pause everything, but it cannot switch a category on from the web.",
+            12f,
+            false
+        ))
 
         root.addView(space(20))
         root.addView(sectionTitle("Parent connection"))
@@ -273,11 +303,13 @@ class MainActivity : Activity() {
                         request("/api/pair/revoke", "POST", JSONObject(), token)
                         WorkManager.getInstance(this).cancelUniqueWork("familyguard-usage-sync")
                         WorkManager.getInstance(this).cancelUniqueWork("familyguard-usage-sync-now")
+                        EventScheduler.cancel(this)
                         DeviceCredentialStore.clearToken(this)
                         prefs.edit().remove("pairing_code")
                             .remove("last_sync").putBoolean("paired", false).apply()
                         runOnUiThread {
                             details.text = "Disconnected. The server confirmed removal and automatic sharing is stopped."
+                            refreshSharing()
                         }
                     } catch (e: Exception) {
                         runOnUiThread {
@@ -289,6 +321,7 @@ class MainActivity : Activity() {
     }
 
     private fun refresh() {
+        refreshSharing()
         val pendingCode = prefs.getString("pairing_code", null)
         if (!prefs.getBoolean("paired", false) && !pendingCode.isNullOrBlank()) {
             details.text = "Pairing code: $pendingCode\nEnter it on the parent dashboard. It expires in 10 minutes."
@@ -319,6 +352,170 @@ class MainActivity : Activity() {
         val ops = getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
         return ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,
             android.os.Process.myUid(), packageName) == AppOpsManager.MODE_ALLOWED
+    }
+
+    /* ---------------------------------------------------- activity categories */
+
+    private fun refreshSharing() {
+        if (!::sharingStatus.isInitialized) return
+        val notifications = CollectorConsent.isEnabled(this, CollectorConsent.NOTIFICATIONS)
+        val calls = CollectorConsent.isEnabled(this, CollectorConsent.CALLS)
+        val sms = CollectorConsent.isEnabled(this, CollectorConsent.SMS)
+        val queued = try {
+            EventOutbox.pendingCount(this)
+        } catch (_: Exception) {
+            0
+        }
+
+        val text = StringBuilder()
+        text.append(if (notifications && hasNotificationAccess()) "Notifications: sharing" else if (notifications) "Notifications: on, waiting for notification access" else "Notifications: off")
+        text.append("\n")
+        text.append(if (calls && hasPermission(android.Manifest.permission.READ_CALL_LOG)) "Call log: sharing" else if (calls) "Call log: on, waiting for permission" else "Call log: off")
+        text.append("\n")
+        text.append(if (sms && hasPermission(android.Manifest.permission.READ_SMS)) "SMS: sharing" else if (sms) "SMS: on, waiting for permission" else "SMS: off")
+        text.append("\n\n")
+        text.append(
+            if (queued == 0) "Nothing waiting to upload."
+            else "$queued item(s) waiting on this phone. They upload when a network is available."
+        )
+        sharingStatus.text = text.toString()
+
+        if (::notificationsButton.isInitialized) {
+            notificationsButton.text = "Notifications: " + onOff(notifications)
+            callsButton.text = "Call log: " + onOff(calls)
+            smsButton.text = "SMS: " + onOff(sms)
+        }
+    }
+
+    private fun onOff(enabled: Boolean) = if (enabled) "on (tap to stop)" else "off (tap to start)"
+
+    private fun hasPermission(permission: String): Boolean =
+        checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
+    private fun hasNotificationAccess(): Boolean {
+        val enabled = Settings.Secure.getString(
+            contentResolver, "enabled_notification_listeners"
+        ) ?: return false
+        return enabled.split(":").any { it.startsWith("$packageName/") }
+    }
+
+    private fun toggleNotifications() {
+        if (CollectorConsent.isEnabled(this, CollectorConsent.NOTIFICATIONS)) {
+            disableCategory(CollectorConsent.NOTIFICATIONS)
+            return
+        }
+        confirmEnable(
+            "Share notifications?",
+            "FamilyGuard will store the title, text and sender of notifications from this phone in your parent dashboard, including messages from chat apps. " +
+                "Notifications from banking, authenticator and password-manager apps are skipped. One-time codes are replaced on the phone before anything is uploaded. " +
+                "A permanent notification will remind you that this is on. You can stop it here at any time."
+        ) {
+            if (!hasNotificationAccess()) {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                details.text = "Grant notification access for FamilyGuard, then tap the button again."
+                return@confirmEnable
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                !hasPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+            ) {
+                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), REQUEST_CATEGORY)
+            }
+            enableCategory(CollectorConsent.NOTIFICATIONS)
+        }
+    }
+
+    private fun toggleCalls() {
+        if (CollectorConsent.isEnabled(this, CollectorConsent.CALLS)) {
+            disableCategory(CollectorConsent.CALLS)
+            return
+        }
+        confirmEnable(
+            "Share the call log?",
+            "FamilyGuard will store call-log entries from this phone: number, saved contact name, call type (incoming, outgoing, missed, rejected, blocked) and duration. " +
+                "Entries removed from the phone later are marked as deleted instead of disappearing. You can stop this here at any time."
+        ) {
+            if (hasPermission(android.Manifest.permission.READ_CALL_LOG)) {
+                enableCategory(CollectorConsent.CALLS)
+            } else {
+                pendingCategory = CollectorConsent.CALLS
+                requestPermissions(arrayOf(android.Manifest.permission.READ_CALL_LOG), REQUEST_CATEGORY)
+            }
+        }
+    }
+
+    private fun toggleSms() {
+        if (CollectorConsent.isEnabled(this, CollectorConsent.SMS)) {
+            disableCategory(CollectorConsent.SMS)
+            return
+        }
+        confirmEnable(
+            "Share SMS messages?",
+            "FamilyGuard will store SMS text messages on this phone with the sender or recipient number and whether each was sent or received. " +
+                "Drafts are not collected. Messages removed from the phone later are marked as deleted instead of disappearing. You can stop this here at any time."
+        ) {
+            if (hasPermission(android.Manifest.permission.READ_SMS)) {
+                enableCategory(CollectorConsent.SMS)
+            } else {
+                pendingCategory = CollectorConsent.SMS
+                requestPermissions(arrayOf(android.Manifest.permission.READ_SMS), REQUEST_CATEGORY)
+            }
+        }
+    }
+
+    private fun confirmEnable(title: String, message: String, onConfirm: () -> Unit) {
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Turn on") { _, _ -> onConfirm() }
+            .show()
+    }
+
+    private fun enableCategory(category: String) {
+        CollectorConsent.setEnabled(this, category, true)
+        if (category == CollectorConsent.NOTIFICATIONS) {
+            NotificationCollector.showStatus(this)
+        }
+        EventScheduler.schedule(this)
+        EventScheduler.enqueueNow(this)
+        refreshSharing()
+    }
+
+    private fun disableCategory(category: String) {
+        CollectorConsent.setEnabled(this, category, false)
+        val types = when (category) {
+            CollectorConsent.NOTIFICATIONS -> listOf("notification", "notification_dismissed")
+            CollectorConsent.CALLS -> listOf("call", "call_deleted")
+            CollectorConsent.SMS -> listOf("sms", "sms_deleted")
+            else -> emptyList()
+        }
+        val dropped = try {
+            EventOutbox.purgeTypes(this, types)
+        } catch (_: Exception) {
+            0
+        }
+        if (!CollectorConsent.anyEnabled(this)) EventScheduler.cancel(this)
+        if (category == CollectorConsent.NOTIFICATIONS) {
+            NotificationCollector.cancelStatusNotification(this)
+        }
+        refreshSharing()
+        if (dropped > 0) {
+            details.text = "Stopped sharing this category and discarded $dropped item(s) that had not been uploaded."
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        val category = pendingCategory
+        pendingCategory = null
+        if (requestCode != REQUEST_CATEGORY || category == null) return
+        val granted = grantResults.isNotEmpty() &&
+            grantResults.all { it == PackageManager.PERMISSION_GRANTED }
+        if (granted) enableCategory(category) else refreshSharing()
     }
 
     private fun isPaired(): Boolean = prefs.getBoolean("paired", false)

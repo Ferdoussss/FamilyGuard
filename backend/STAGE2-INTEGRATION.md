@@ -65,3 +65,15 @@ Location upload is an explicit device API. The Android app must request foregrou
 App and web policies are stored and delivered to the child client. This backend does not itself block Android applications or filter all browser traffic. Enforcement requires Android-supported controls and a browser/network filtering component on the device.
 
 The dashboard totals usage snapshots for the current UTC date. If device reporting uses a different date convention, align the `usage_snapshots.date` value and dashboard date handling before release.
+
+## Activity events (version 1.7.0)
+
+Notification, call-log, SMS and app-usage events are a separate layer from Stage 2
+above. They target the deployed legacy Worker, not `backend/src/index.js`:
+
+- `legacy-v02/0004_legacy_v02_events.sql` — additive `fg_events` and `fg_device_settings` tables.
+- `legacy-v02/events.js` — validation, redaction, ingest, query, stats, CSV and pause routes.
+- `legacy-v02/worker-integrated.js` — imports `handleEvents` and routes `/api/events*` before the Stage 2 adapter.
+
+If a future Stage 1 Worker is adopted, port `events.js` unchanged: it depends only on
+`env.DB`, the `Authorization: Bearer` header and the legacy `devices` token-hash columns.
