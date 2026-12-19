@@ -520,6 +520,114 @@ export async function handleEvents(request, env, url = new URL(request.url)) {
 
 /* ------------------------------------------------------------------ query */
 
+/* ----------------------------------------------------------- conversations */
+
+/**
+ * Notification capture produces a stream of messages, one row each. Grouping them by
+ * app and contact is what turns that stream into a thread per person, which is the
+ * shape people actually read. A message that was removed from the phone keeps its
+ * text; only removed_at marks it.
+ */
+const CONVERSATION_ROWS = `
+  WITH msgs AS (
+    SELECT
+      COALESCE(json_extract(payload,'$.pkg'), '') AS pkg,
+      COALESCE(json_extract(payload,'$.app'), '') AS app,
+      CASE
+        WHEN event_type IN ('sms','sms_deleted')
+          THEN COALESCE(NULLIF(json_extract(payload,'$.name'),''), json_extract(payload,'$.address'), '')
+        ELSE COALESCE(NULLIF(json_extract(payload,'$.sender'),''), NULLIF(json_extract(payload,'$.title'),''), '')
+      END AS contact,
+      COALESCE(
+        NULLIF(json_extract(payload,'$.text'),''),
+        NULLIF(json_extract(payload,'$.bigText'),''),
+        json_extract(payload,'$.body'),
+        ''
+      ) AS body,
+      occurred_at_ms,
+      removed_at,
+      event_type,
+      json_extract(payload,'$.direction') AS direction
+    FROM fg_events
+    WHERE device_id = ?
+      AND (
+        (event_type = 'notification' AND json_extract(payload,'$.kind') = 'message')
+        OR event_type IN ('sms','sms_deleted')
+      )
+  )
+`;
+
+export async function handleConversations(request, env, url = new URL(request.url)) {
+  const path = url.pathname;
+  if (path !== "/api/conversations" && path !== "/api/conversations/thread") return null;
+  if (request.method !== "GET") return fail("Method not allowed.", 405);
+  const device = await parentFor(request, env);
+  if (!device) return fail("Parent authorization required.", 401);
+
+  if (path === "/api/conversations") {
+    const rows = await env.DB.prepare(
+      CONVERSATION_ROWS +
+        `SELECT pkg, MAX(app) AS app, contact, COUNT(*) AS messages,
+                MAX(occurred_at_ms) AS last_at,
+                SUM(CASE WHEN removed_at IS NOT NULL THEN 1 ELSE 0 END) AS removed,
+                (SELECT body FROM msgs m2 WHERE m2.pkg = msgs.pkg AND m2.contact = msgs.contact
+                   ORDER BY m2.occurred_at_ms DESC LIMIT 1) AS last_body
+         FROM msgs
+         WHERE contact != ''
+         GROUP BY pkg, contact
+         ORDER BY last_at DESC
+         LIMIT 200`,
+    )
+      .bind(device.device_id)
+      .all();
+    return json({
+      ok: true,
+      conversations: (rows.results || []).map((row) => ({
+        pkg: row.pkg || "",
+        app: row.app || "",
+        contact: row.contact,
+        messages: Number(row.messages || 0),
+        removed: Number(row.removed || 0),
+        lastAt: Number(row.last_at || 0),
+        lastText: row.last_body || "",
+      })),
+    });
+  }
+
+  const pkg = url.searchParams.get("pkg") || "";
+  const contact = url.searchParams.get("contact") || "";
+  if (!contact) return fail("contact is required.");
+  const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 100, 1), 300);
+  const offset = Math.max(Number(url.searchParams.get("offset")) || 0, 0);
+  const rows = await env.DB.prepare(
+    CONVERSATION_ROWS +
+      `SELECT body, occurred_at_ms, removed_at, event_type, direction FROM msgs
+       WHERE pkg = ? AND contact = ?
+       ORDER BY occurred_at_ms DESC
+       LIMIT ? OFFSET ?`,
+  )
+    .bind(device.device_id, pkg, contact, limit, offset)
+    .all();
+  const total = await env.DB.prepare(
+    CONVERSATION_ROWS + "SELECT COUNT(*) AS count FROM msgs WHERE pkg = ? AND contact = ?",
+  )
+    .bind(device.device_id, pkg, contact)
+    .first();
+  return json({
+    ok: true,
+    total: Number(total?.count || 0),
+    limit,
+    offset,
+    messages: (rows.results || []).map((row) => ({
+      text: row.body || "",
+      ts: Number(row.occurred_at_ms || 0),
+      removedAt: row.removed_at ? Number(row.removed_at) : null,
+      type: row.event_type,
+      direction: row.direction || "",
+    })),
+  });
+}
+
 const DELETION_ORIGIN = {
   notification_dismissed: "notification",
   call_deleted: "call",
