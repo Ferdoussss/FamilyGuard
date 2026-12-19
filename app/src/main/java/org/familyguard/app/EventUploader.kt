@@ -105,7 +105,8 @@ object EventUploader {
                     JSONObject()
                         .put("events", events)
                         .put("appVersion", version)
-                        .put("categories", org.json.JSONArray(CollectorConsent.enabledList(context))),
+                        .put("categories", org.json.JSONArray(CollectorConsent.enabledList(context)))
+                        .put("device", DeviceSelfReport.json(context)),
                     token
                 )
             } catch (e: Exception) {

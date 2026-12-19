@@ -36,45 +36,9 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm run check
       - run: npm test
-      - name: Check embedded dashboard JavaScript
-        working-directory: .
-        run: |
-          python3 - <<'PY'
-          import json
-          import pathlib
-          source = pathlib.Path("backend/legacy-v02/worker-integrated.js").read_text()
-          marker = "const DASHBOARD_HTML = "
-          start = source.find(marker)
-          if start < 0:
-              raise SystemExit("Dashboard HTML declaration not found")
-          start += len(marker)
-          if start >= len(source) or source[start] != '"':
-              raise SystemExit("Dashboard HTML is not a quoted string")
-          end = start + 1
-          escaped = False
-          while end < len(source):
-              char = source[end]
-              if escaped:
-                  escaped = False
-              elif char == "\\":
-                  escaped = True
-              elif char == '"':
-                  break
-              end += 1
-          if end >= len(source):
-              raise SystemExit("Unterminated dashboard HTML string")
-          html = json.loads(source[start:end + 1])
-          if "\\nasync function loadStage2Dashboard" in html:
-              raise SystemExit("Dashboard contains a literal escaped newline before its Stage 2 function")
-          script_start = html.rfind("<script>")
-          script_end = html.rfind("</script>")
-          if script_start < 0 or script_end <= script_start:
-              raise SystemExit("Dashboard script block not found")
-          pathlib.Path("/tmp/familyguard-dashboard.js").write_text(
-              html[script_start + len("<script>"):script_end]
-          )
-          PY
-          node --check /tmp/familyguard-dashboard.js
+      - name: Check the parent console JavaScript
+        working-directory: backend
+        run: node scripts/check-dashboard.mjs
 
   deploy:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.approve_production_deploy

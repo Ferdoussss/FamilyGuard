@@ -108,3 +108,55 @@ a foreground-service notification; attempts to do so violate Play policy and, in
 app, would turn a visible sharing tool into a covert one. The phone user can silence the
 channel or block notifications entirely from Android Settings, and that is the supported
 way to make it quieter.
+
+## Parent console (v2.0.1)
+
+The dashboard is a no-build single-page app assembled from `ui/*.js` into `DASHBOARD_HTML`
+by `ui/shell.js`. There is no bundler, no framework and no CDN: the Worker serves one HTML
+document, the browser fetches JSON from the same origin. `scripts/check-dashboard.mjs`
+parses every inline script in CI, so a syntax error cannot reach production.
+
+Thirteen sections, each backed by a real endpoint or an explicit "not collected" state:
+
+| Section | Source |
+|---|---|
+| Overview | `GET /api/overview` |
+| Devices | `/api/overview`, `/api/device/info`, `POST /api/device/sync`, `DELETE /api/pair` |
+| Screen Time | `/api/usage/history`, `/api/controls/screen-time` |
+| Applications | `/api/apps` |
+| Monitoring Categories | `/api/config/requests`, `/api/config/request`, `/api/config/withdraw`, `/api/audit` |
+| Location | nothing — the app does not collect location, and the page says so |
+| Activity | `/api/events` with `type`, `q`, `limit`, `offset` |
+| Communication Reports | `/api/conversations`, `/api/conversations?pkg&contact` |
+| Alerts | `/api/alerts`, `POST /api/alerts/read` |
+| Reports | `/api/usage/history` + client-side CSV and print |
+| Family | `/api/overview` — one parent, one device; no add-child button |
+| Security | `/api/audit`, `DELETE /api/events`, `DELETE /api/pair` |
+| Settings | browser preferences, CSV export |
+
+### New endpoints
+
+| Endpoint | Auth | Returns |
+|---|---|---|
+| `GET /api/overview` | parent | device status, self-report, latest report, 7-day totals, 24h event counts, unread alerts |
+| `GET /api/usage/history?days=1..180` | parent | daily totals with the top five apps per day |
+| `GET /api/apps?days=1..180` | parent | per-app totals; falls back to the latest report and labels the source |
+| `GET /api/alerts?limit=` | parent | alert rows with read state |
+| `POST /api/alerts/read` | parent | `{id}` or `{all:true}` |
+| `GET /api/device/info` | parent | model, Android version, app version, battery, charging, network |
+| `POST /api/device/info` | device | stores the same fields |
+| `POST /api/device/sync` | parent | sets a one-shot sync flag the phone consumes on its next config poll |
+
+`fg_daily_totals` and `fg_usage_snapshots` are written on every report, so charts fill in
+from the first report after this migration. Earlier days stay empty; nothing is
+back-filled.
+
+### Interface rules that are not negotiable
+
+- A missing value renders as "not reported", never as zero or a plausible default.
+- A policy saved on the server renders as "Configured — enforcement not available" until
+  the phone confirms enforcement. The 2.0.1 app does not enforce screen-time limits.
+- Location has no page content because there is no location data.
+- No password, 2FA or session form exists, because the authentication model is a
+  device-scoped bearer token with no account behind it.
+- Communication content is behind a reveal gate and never appears on the overview.

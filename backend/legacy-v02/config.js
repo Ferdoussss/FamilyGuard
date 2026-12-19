@@ -168,7 +168,23 @@ export async function handleConfig(request, env, url = new URL(request.url)) {
   if (path === "/api/config" && method === "GET") {
     const device = await deviceFor(request, env);
     if (!device) return fail("Device authorization required.", 401);
-    return json({ ok: true, pending: await pendingFor(env, device.device_id) });
+    const state = await env.DB.prepare(
+      "SELECT sync_requested_at FROM fg_device_settings WHERE device_id = ?",
+    )
+      .bind(device.device_id)
+      .first();
+    const requestedAt = state?.sync_requested_at ? Number(state.sync_requested_at) : 0;
+    if (requestedAt) {
+      await env.DB.prepare("UPDATE fg_device_settings SET sync_requested_at = NULL WHERE device_id = ?")
+        .bind(device.device_id)
+        .run();
+    }
+    return json({
+      ok: true,
+      pending: await pendingFor(env, device.device_id),
+      syncRequested: requestedAt > 0,
+      syncRequestedAt: requestedAt ? requestedAt * 1000 : null,
+    });
   }
 
   if (path === "/api/config/decide" && method === "POST") {
