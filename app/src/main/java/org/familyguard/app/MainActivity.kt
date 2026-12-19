@@ -406,6 +406,8 @@ class MainActivity : Activity() {
         )
         text.append("\n")
         text.append(EventUploader.lastStatus(this))
+        text.append("\n\n")
+        text.append(NotificationStats.summary(this))
         sharingStatus.text = text.toString()
 
         if (::notificationsButton.isInitialized) {

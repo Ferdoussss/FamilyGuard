@@ -2,6 +2,7 @@ package org.familyguard.app
 
 import android.Manifest
 import android.app.Notification
+import android.content.ComponentName
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -12,6 +13,7 @@ import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import org.json.JSONObject
+import java.security.MessageDigest
 import java.util.UUID
 
 /**
@@ -32,6 +34,7 @@ class NotificationCollector : NotificationListenerService() {
         try {
             if (CollectorConsent.isEnabled(this, CollectorConsent.NOTIFICATIONS)) {
                 showStatusNotification()
+                captureActive()
                 reconcileDismissals()
             }
         } catch (_: Exception) {
@@ -42,11 +45,28 @@ class NotificationCollector : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val notification = sbn ?: return
         try {
-            if (!shouldCapture(notification)) return
-            EventOutbox.enqueue(this, buildEvent(notification))
+            NotificationStats.seen(this, notification.packageName)
+            val events = eventsFor(notification)
+            if (events.isEmpty()) {
+                NotificationStats.skipped(this)
+                return
+            }
+            for (event in events) EventOutbox.enqueue(this, event)
+            NotificationStats.saved(this, events.size)
             EventScheduler.enqueueSoon(this)
         } catch (_: Exception) {
             // A malformed notification must not crash the listener.
+        }
+    }
+
+    override fun onListenerDisconnected() {
+        super.onListenerDisconnected()
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                requestRebind(ComponentName(this, NotificationCollector::class.java))
+            }
+        } catch (_: Exception) {
+            // Ignore.
         }
     }
 
@@ -57,7 +77,7 @@ class NotificationCollector : NotificationListenerService() {
     ) {
         val notification = sbn ?: return
         try {
-            if (!shouldCapture(notification)) return
+            if (!shouldCapture(notification, forDismissal = true)) return
             EventOutbox.enqueue(this, dismissalEvent(notification))
             EventScheduler.enqueueSoon(this)
         } catch (_: Exception) {
@@ -65,10 +85,82 @@ class NotificationCollector : NotificationListenerService() {
         }
     }
 
-    private fun shouldCapture(sbn: StatusBarNotification): Boolean {
+    private fun shouldCapture(
+        sbn: StatusBarNotification,
+        forDismissal: Boolean = false
+    ): Boolean {
         if (!CollectorConsent.isEnabled(this, CollectorConsent.NOTIFICATIONS)) return false
         if (sbn.packageName == packageName) return false
-        return !EventFilters.isSensitive(sbn.packageName)
+        if (EventFilters.isSensitive(sbn.packageName)) return false
+        val notification = sbn.notification ?: return !forDismissal
+        // A group summary repeats the per-chat notifications that carry the content.
+        return notification.flags and Notification.FLAG_GROUP_SUMMARY == 0
+    }
+
+    private fun eventsFor(sbn: StatusBarNotification): List<PendingEvent> {
+        if (!shouldCapture(sbn)) return emptyList()
+        val messages = messageEvents(sbn)
+        if (messages.isNotEmpty()) return messages
+        return listOf(buildEvent(sbn))
+    }
+
+    /**
+     * Chat apps deliver several messages inside one notification. Keeping only the
+     * newest lost everything else, so each message becomes its own queued event and
+     * its content decides the dedupe key: a repost of the same conversation is
+     * idempotent, a new message is a new row.
+     */
+    private fun messageEvents(sbn: StatusBarNotification): List<PendingEvent> {
+        val extras = sbn.notification?.extras ?: return emptyList()
+        val items = try {
+            extras.getParcelableArray(Notification.EXTRA_MESSAGES)
+        } catch (_: Exception) {
+            null
+        } ?: return emptyList()
+        val app = appLabel(sbn.packageName)
+        val category = sbn.notification?.category.orEmpty()
+        val channel = channelId(sbn.notification)
+        // A one-to-one chat carries the sender only in the notification title.
+        val conversation = text(extras, Notification.EXTRA_CONVERSATION_TITLE)
+        val heading = text(extras, Notification.EXTRA_TITLE)
+        val events = ArrayList<PendingEvent>()
+        for (item in items) {
+            val bundle = item as? Bundle ?: continue
+            val sender = bundle.getCharSequence("sender")?.toString()?.trim().orEmpty()
+            val body = bundle.getCharSequence("text")?.toString()?.trim().orEmpty()
+            if (body.isEmpty()) continue
+            val who = sender.ifEmpty { conversation.ifEmpty { heading } }
+            val whenMs = bundle.getLong("time", 0L)
+            val stamp = if (whenMs > 0L) whenMs else sbn.postTime
+            val payload = JSONObject()
+                .put("pkg", sbn.packageName)
+                .put("app", app)
+                .put("kind", "message")
+                .put("title", EventFilters.redactOtp(who))
+                .put("text", EventFilters.redactOtp(body))
+                .put("bigText", "")
+                .put("sender", who.take(120))
+                .put("category", category)
+                .put("channel", channel)
+                .put("loginAlert", EventFilters.looksLikeLoginAlert(body))
+                .put("ongoing", false)
+            events.add(
+                PendingEvent(
+                    id = UUID.randomUUID().toString(),
+                    type = "notification",
+                    ts = if (stamp > 0L) stamp else System.currentTimeMillis(),
+                    ref = sbn.key,
+                    dedupe = "notifmsg:" + sbn.key + ":" + fingerprint(who + "|" + body),
+                    payload = payload
+                )
+            )
+        }
+        return events
+    }
+
+    private fun fingerprint(value: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(value.toByteArray())
+        return digest.joinToString("") { "%02x".format(it) }.take(16)
     }
 
     private fun buildEvent(sbn: StatusBarNotification): PendingEvent {
@@ -108,7 +200,7 @@ class NotificationCollector : NotificationListenerService() {
             type = "notification",
             ts = if (sbn.postTime > 0L) sbn.postTime else System.currentTimeMillis(),
             ref = sbn.key,
-            dedupe = "notif:" + sbn.key,
+            dedupe = "notif:" + sbn.key + ":" + fingerprint(title + "|" + body + "|" + bigText),
             payload = payload
         )
     }
@@ -128,6 +220,34 @@ class NotificationCollector : NotificationListenerService() {
             dedupe = "notifdismissed:" + sbn.key,
             payload = payload
         )
+    }
+
+    /**
+     * Android can drop the listener binding while the phone sleeps, and anything posted
+     * in that gap produces no callback. Whatever is still in the shade is captured here;
+     * content-based dedupe makes re-reading the same notification harmless.
+     */
+    private fun captureActive() {
+        val active = try {
+            activeNotifications
+        } catch (_: Exception) {
+            null
+        } ?: return
+        var captured = 0
+        for (sbn in active) {
+            try {
+                for (event in eventsFor(sbn)) {
+                    EventOutbox.enqueue(this, event)
+                    captured += 1
+                }
+            } catch (_: Exception) {
+                // Skip this notification only.
+            }
+        }
+        if (captured > 0) {
+            NotificationStats.saved(this, captured)
+            EventScheduler.enqueueSoon(this)
+        }
     }
 
     /**
