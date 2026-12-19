@@ -298,9 +298,27 @@ export async function handleEvents(request, env, url = new URL(request.url)) {
 
     const nowMs = Date.now();
     const nowSec = Math.floor(nowMs / 1000);
-    const statements = [];
     const ids = new Set();
+    const inserts = [];
+    const deletions = [];
     let rejected = 0;
+
+    const insertStatement = (event) =>
+      env.DB.prepare(
+        "INSERT INTO fg_events(id,device_id,client_id,event_type,occurred_at_ms,ref,dedupe_key,payload,received_at) " +
+          "VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(device_id,dedupe_key) DO UPDATE SET " +
+          "payload=excluded.payload, occurred_at_ms=excluded.occurred_at_ms, ref=excluded.ref, received_at=excluded.received_at",
+      ).bind(
+        crypto.randomUUID(),
+        device.device_id,
+        event.clientId,
+        event.type,
+        event.ts,
+        event.ref,
+        event.dedupe,
+        event.payload,
+        nowSec,
+      );
 
     for (const raw of body.events) {
       const event = normalizeEvent(raw, nowMs);
@@ -311,27 +329,40 @@ export async function handleEvents(request, env, url = new URL(request.url)) {
       // A batch must not carry two rows that collapse onto the same dedupe key.
       if (ids.has(event.dedupe)) continue;
       ids.add(event.dedupe);
-      statements.push(
-        env.DB.prepare(
-          "INSERT INTO fg_events(id,device_id,client_id,event_type,occurred_at_ms,ref,dedupe_key,payload,received_at) " +
-            "VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(device_id,dedupe_key) DO UPDATE SET " +
-            "payload=excluded.payload, occurred_at_ms=excluded.occurred_at_ms, ref=excluded.ref, received_at=excluded.received_at",
-        ).bind(
-          crypto.randomUUID(),
-          device.device_id,
-          event.clientId,
-          event.type,
-          event.ts,
-          event.ref,
-          event.dedupe,
-          event.payload,
-          nowSec,
-        ),
-      );
+      if (DELETION_ORIGIN[event.type] && event.ref) {
+        deletions.push(event);
+        continue;
+      }
+      inserts.push(insertStatement(event));
     }
 
-    if (statements.length) {
-      await env.DB.batch(statements);
+    if (inserts.length) await env.DB.batch(inserts);
+
+    // Removals run after the inserts so a post and its dismissal can share a batch.
+    // A removal that finds no row is kept as its own entry: something vanished from
+    // the phone before FamilyGuard saw it appear, which is still worth reporting.
+    let handled = 0;
+    for (const event of deletions) {
+      const originType = DELETION_ORIGIN[event.type];
+      const folded = await env.DB.prepare(
+        "UPDATE fg_events SET removed_at = ? WHERE device_id = ? AND ref = ? " +
+          "AND event_type = ? AND removed_at IS NULL",
+      )
+        .bind(event.ts, device.device_id, event.ref, originType)
+        .run();
+      handled += 1;
+      if (folded.meta && folded.meta.changes > 0) continue;
+      const already = await env.DB.prepare(
+        "SELECT 1 AS hit FROM fg_events WHERE device_id = ? AND ref = ? " +
+          "AND event_type = ? AND removed_at IS NOT NULL",
+      )
+        .bind(device.device_id, event.ref, originType)
+        .first();
+      if (already) continue;
+      await insertStatement(event).run();
+    }
+
+    if (inserts.length || handled) {
       // Bounded storage without a cron trigger: each batch clears this device's expired rows.
       await env.DB.prepare("DELETE FROM fg_events WHERE device_id = ? AND occurred_at_ms < ?")
         .bind(device.device_id, nowMs - RETENTION_DAYS * 86400000)
@@ -342,7 +373,7 @@ export async function handleEvents(request, env, url = new URL(request.url)) {
         .bind(nowSec, device.device_id)
         .run();
     }
-    return json({ ok: true, accepted: statements.length, rejected, paused: false });
+    return json({ ok: true, accepted: inserts.length + handled, rejected, paused: false });
   }
 
   if (path === "/api/events" && method === "GET") {
@@ -425,7 +456,7 @@ export async function handleEvents(request, env, url = new URL(request.url)) {
       .all();
 
     const cell = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
-    const lines = ["type,occurred_at,iso_time,ref,deleted_on_phone,payload"];
+    const lines = ["type,occurred_at,iso_time,ref,deleted_on_phone,removed_at,removed_iso_time,payload"];
     for (const row of rows.results || []) {
       lines.push(
         [
@@ -433,7 +464,9 @@ export async function handleEvents(request, env, url = new URL(request.url)) {
           cell(row.occurred_at_ms),
           cell(new Date(Number(row.occurred_at_ms)).toISOString()),
           cell(row.ref),
-          cell(row.source_deleted ? "yes" : "no"),
+          cell(row.removed_at || row.source_deleted ? "yes" : "no"),
+          cell(row.removed_at ?? ""),
+          cell(row.removed_at ? new Date(Number(row.removed_at)).toISOString() : ""),
           cell(row.payload),
         ].join(","),
       );
@@ -487,8 +520,14 @@ export async function handleEvents(request, env, url = new URL(request.url)) {
 
 /* ------------------------------------------------------------------ query */
 
+const DELETION_ORIGIN = {
+  notification_dismissed: "notification",
+  call_deleted: "call",
+  sms_deleted: "sms",
+};
+
 const SELECT_EVENTS =
-  "SELECT e.event_type, e.occurred_at_ms, e.ref, e.payload, " +
+  "SELECT e.event_type, e.occurred_at_ms, e.ref, e.payload, e.removed_at, " +
   "CASE WHEN e.ref IS NULL THEN 0 ELSE EXISTS (" +
   "SELECT 1 FROM fg_events d WHERE d.device_id = e.device_id AND d.ref = e.ref " +
   "AND d.event_type IN ('notification_dismissed','call_deleted','sms_deleted') " +
@@ -506,6 +545,7 @@ function shapeEvent(row) {
     type: row.event_type,
     ts: Number(row.occurred_at_ms),
     ref: row.ref,
+    removedAt: row.removed_at ? Number(row.removed_at) : null,
     sourceDeleted: row.source_deleted === 1 || row.source_deleted === true,
     payload,
   };
@@ -545,7 +585,10 @@ function whereClause(filter) {
   const params = [filter.deviceId];
 
   if (filter.type === "deleted") {
-    clauses.push("e.event_type IN ('notification_dismissed','call_deleted','sms_deleted')");
+    clauses.push(
+      "(e.removed_at IS NOT NULL OR " +
+        "e.event_type IN ('notification_dismissed','call_deleted','sms_deleted'))",
+    );
   } else if (filter.type) {
     clauses.push("e.event_type = ?");
     params.push(filter.type);
