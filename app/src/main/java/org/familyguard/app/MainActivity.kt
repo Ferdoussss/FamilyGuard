@@ -249,6 +249,10 @@ class MainActivity : Activity() {
         root.addView(card("Pairing and sync status", details))
         root.addView(button("Start pairing — share usage with parent") { startPairing() })
         root.addView(button("Sync usage now") { SyncScheduler.enqueueNow(this) })
+        root.addView(button("Upload queued activity now") {
+            EventScheduler.enqueueNow(this)
+            details.text = "Upload requested. " + EventUploader.lastStatus(this)
+        })
         root.addView(button("Disconnect this phone", secondary = true) { disconnect() })
 
         root.addView(space(20))
@@ -258,7 +262,7 @@ class MainActivity : Activity() {
             "1. The phone user opens FamilyGuard.\n2. They choose Usage Access in Android Settings.\n3. They tap Start pairing and share the temporary code with the parent.\n4. The parent enters the code on the dashboard.\n\nWhen paired, usage summaries sync over the internet about every 6 hours. Android may delay background work to save battery. The phone user can disconnect at any time."
         ))
         root.addView(space(12))
-        root.addView(label("FamilyGuard • Version 1.6.1", 12f, false))
+        root.addView(label("FamilyGuard • Version " + appVersion(), 12f, false))
     }
 
     private fun startPairing() {
@@ -400,6 +404,8 @@ class MainActivity : Activity() {
             if (queued == 0) "Nothing waiting to upload."
             else "$queued item(s) waiting on this phone. They upload when a network is available."
         )
+        text.append("\n")
+        text.append(EventUploader.lastStatus(this))
         sharingStatus.text = text.toString()
 
         if (::notificationsButton.isInitialized) {
@@ -410,6 +416,12 @@ class MainActivity : Activity() {
     }
 
     private fun onOff(enabled: Boolean) = if (enabled) "on (tap to stop)" else "off (tap to start)"
+
+    private fun appVersion(): String = try {
+        packageManager.getPackageInfo(packageName, 0).versionName ?: "unknown"
+    } catch (_: Exception) {
+        "unknown"
+    }
 
     private fun hasPermission(permission: String): Boolean =
         checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED

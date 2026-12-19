@@ -20,6 +20,44 @@ object EventUploader {
 
     data class Result(val accepted: Int, val remaining: Int, val paused: Boolean)
 
+    private const val PREFS = "familyguard_upload_v1"
+
+    private fun prefs(context: Context) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** Kept so the phone screen can explain a queue that is not moving. */
+    fun recordFailure(context: Context, message: String) {
+        prefs(context).edit()
+            .putLong("failed_at", System.currentTimeMillis())
+            .putString("error", message.take(200))
+            .apply()
+    }
+
+    private fun recordSuccess(context: Context, accepted: Int) {
+        prefs(context).edit()
+            .putLong("ok_at", System.currentTimeMillis())
+            .putInt("ok_count", accepted)
+            .remove("error")
+            .apply()
+    }
+
+    /** One line for the phone screen: when the queue last moved, or why it did not. */
+    fun lastStatus(context: Context): String {
+        val store = prefs(context)
+        val error = store.getString("error", null)
+        val okAt = store.getLong("ok_at", 0L)
+        val failedAt = store.getLong("failed_at", 0L)
+        val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)
+        return when {
+            !error.isNullOrEmpty() && failedAt >= okAt ->
+                "Last attempt " + time.format(java.util.Date(failedAt)) + ": " + error
+            okAt > 0 ->
+                "Last upload " + time.format(java.util.Date(okAt)) +
+                    " (" + store.getInt("ok_count", 0) + " item(s) sent)"
+            else -> "No upload attempted yet."
+        }
+    }
+
     fun upload(context: Context): Result {
         val decision = try {
             SetupConsentStore.readDecision(context)
@@ -65,12 +103,17 @@ object EventUploader {
                 post("/api/events", JSONObject().put("events", events).put("appVersion", version), token)
             } catch (e: Exception) {
                 // Keep every row; the next run retries.
+                recordFailure(context, e.message ?: "Upload failed")
                 if (e.message?.contains("(401)") == true) break
                 throw e
             }
 
             if (response.optBoolean("paused", false)) {
                 paused = true
+                recordFailure(
+                    context,
+                    "paused from the parent dashboard, nothing is sent until it is resumed"
+                )
                 break
             }
 
@@ -87,6 +130,7 @@ object EventUploader {
         }
 
         EventOutbox.trim(context)
+        if (accepted > 0) recordSuccess(context, accepted)
         return Result(accepted, EventOutbox.pendingCount(context), paused)
     }
 
