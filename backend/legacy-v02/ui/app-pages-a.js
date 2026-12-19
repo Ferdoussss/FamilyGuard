@@ -172,7 +172,7 @@ PAGES.devices={render:function(main){
 /* --------------------------------------------------------------- screen-time */
 PAGES['screen-time']={render:function(main){
   var F=P();
-  var days=7;
+  var days=F.state('days')||7;
   function load(){
     main.innerHTML=F.skeleton();
     return Promise.all([F.api('/api/usage/history?days='+days),F.api('/api/controls/screen-time').catch(function(){return {limit:null}})]).then(function(res){
@@ -204,7 +204,7 @@ PAGES['screen-time']={render:function(main){
             :'This value is stored on the server only. The 2.0.0 Android app does not enforce it, so it is never shown as active.')+'</p>','')+'</div>';
 
       document.getElementById('rangeTabs').onclick=function(e){
-        var b=e.target.closest('[data-d]');if(!b)return;days=Number(b.getAttribute('data-d'));load();
+        var b=e.target.closest('[data-d]');if(!b)return;days=Number(b.getAttribute('data-d'));F.state('days',days);load();
       };
       document.getElementById('printBtn').onclick=function(){window.print()};
       document.getElementById('csvBtn').onclick=function(){

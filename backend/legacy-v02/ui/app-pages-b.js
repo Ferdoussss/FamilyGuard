@@ -45,7 +45,7 @@ PAGES.location={render:function(main){
 /* ------------------------------------------------------------------ activity */
 PAGES.activity={render:function(main){
   var F=P();
-  var filter='', q='', offset=0, limit=50, total=0;
+  var filter=F.state('filter')||'', q=F.state('q')||'', offset=F.state('offset')||0, limit=50, total=0;
   // Query fragments, not raw types: the API filters login alerts with login=1.
   var TABS=[['','all'],['type=notification','notifications'],['type=sms','SMS'],['type=call','calls'],['login=1','login alerts']];
   function load(){
@@ -80,7 +80,7 @@ PAGES.activity={render:function(main){
           :'Message text is stored only for categories switched on at the phone. One-time codes are replaced before storage.')+'</div>';
 
       document.getElementById('tabs').onclick=function(e){
-        var b=e.target.closest('[data-f]');if(!b)return;filter=b.getAttribute('data-f');offset=0;load();
+        var b=e.target.closest('[data-f]');if(!b)return;filter=b.getAttribute('data-f');offset=0;F.state('filter',filter);F.state('offset',0);load();
       };
       document.getElementById('goBtn').onclick=function(){q=document.getElementById('q').value.trim();offset=0;load()};
       document.getElementById('q').addEventListener('keydown',function(e){if(e.key==='Enter'){q=this.value.trim();offset=0;load()}});
@@ -199,7 +199,7 @@ PAGES.alerts={render:function(main){
 /* ------------------------------------------------------------------- reports */
 PAGES.reports={render:function(main){
   var F=P();
-  var days=30;
+  var days=F.state('days')||30;
   function load(){
     main.innerHTML=F.skeleton();
     return F.api('/api/usage/history?days='+days).then(function(h){
@@ -224,7 +224,7 @@ PAGES.reports={render:function(main){
         '<div class="row wrap" style="justify-content:space-between;margin-top:14px"><div class="tiny muted">'+E((F.S.lang==='fa'?'دوره: ':'Period: ')+days+' '+F.t('days')+' · '+(F.S.lang==='fa'?'منطقه زمانی: ':'Timezone: ')+'UTC')+'</div>'+
         '<div class="tiny muted">'+E((F.S.lang==='fa'?'تازگی داده: ':'Data freshness: ')+(list.length?F.dt(Date.parse(list[list.length-1].date+'T00:00:00Z')):F.t('no_data')))+'</div></div>';
 
-      document.getElementById('rt').onclick=function(e){var b=e.target.closest('[data-d]');if(!b)return;days=Number(b.getAttribute('data-d'));load()};
+      document.getElementById('rt').onclick=function(e){var b=e.target.closest('[data-d]');if(!b)return;days=Number(b.getAttribute('data-d'));F.state('days',days);load()};
       document.getElementById('pdf').onclick=function(){window.print()};
       document.getElementById('csv').onclick=function(){
         var rows=[['date','minutes','top_app']].concat(list.map(function(d){
@@ -345,11 +345,11 @@ PAGES.settings={render:function(main){
 
   document.getElementById('langTabs').onclick=function(e){
     var b=e.target.closest('[data-l]');if(!b)return;
-    localStorage.setItem('fg_lang',b.getAttribute('data-l'));location.reload();
+    F.setLang(b.getAttribute('data-l'));
   };
   document.getElementById('themeTabs').onclick=function(e){
     var b=e.target.closest('[data-th]');if(!b)return;
-    localStorage.setItem('fg_theme',b.getAttribute('data-th'));location.reload();
+    F.setTheme(b.getAttribute('data-th'));
   };
 }};
 

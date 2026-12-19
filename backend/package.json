@@ -4,10 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test test/*.test.js",
-    "check": "node --check src/policies.js && node --check src/handlers/controls.js && node --check src/handlers/dashboard.js && node --check legacy-v02/stage2.js && node --check legacy-v02/events.js && node --check legacy-v02/worker-integrated.js"
+    "test": "node --test test/*.test.js test/*.test.mjs",
+    "check": "node --check src/policies.js && node --check src/handlers/controls.js && node --check src/handlers/dashboard.js && node --check legacy-v02/stage2.js && node --check legacy-v02/events.js && node --check legacy-v02/worker-integrated.js",
+    "test:dashboard": "node --test test/dashboard.test.mjs"
   },
   "devDependencies": {
+    "jsdom": "^31.3.0",
     "wrangler": "3.114.15"
   }
 }

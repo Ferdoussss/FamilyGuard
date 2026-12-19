@@ -3,7 +3,7 @@ export const APP_CORE = String.raw`
 'use strict';
 var TOKEN_KEY='familyguard_parent_token';
 var LS_LANG='fg_lang', LS_THEME='fg_theme';
-var S={route:'overview',lang:'en',theme:'dark',live:{state:'connecting',lastSeen:null,cursor:0,failures:0,polling:false},alerts:0,device:null};
+var S={route:'',lang:'en',theme:'dark',live:{state:'connecting',lastSeen:null,cursor:0,failures:0,polling:false},alerts:0,device:null,ended:'',renderId:0,heartbeat:null};
 
 var ICONS={
   overview:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/>',
@@ -74,8 +74,27 @@ var I18N={
 
 function navKey(id){return id==='communications'?'comms':id==='screen-time'?'time':id}
 function t(k){var d=I18N[S.lang]||I18N.en;return d[k]||I18N.en[k]||k;}
-function token(){try{return localStorage.getItem(TOKEN_KEY)||''}catch(e){return ''}}
-function setToken(v){try{if(v)localStorage.setItem(TOKEN_KEY,v);else localStorage.removeItem(TOKEN_KEY)}catch(e){}}
+var LS_SESSION='fg_session_meta';
+var Session={
+  token:function(){try{return localStorage.getItem(TOKEN_KEY)||''}catch(e){return ''}},
+  set:function(v){
+    try{localStorage.setItem(TOKEN_KEY,v);localStorage.setItem(LS_SESSION,JSON.stringify({savedAt:Date.now()}))}catch(e){}
+  },
+  meta:function(){try{return JSON.parse(localStorage.getItem(LS_SESSION)||'{}')}catch(e){return {}}},
+  clear:function(){try{localStorage.removeItem(TOKEN_KEY);localStorage.removeItem(LS_SESSION)}catch(e){}},
+  /* Only a rejected credential ends a session. Network and server faults never do. */
+  expire:function(reason){
+    if(S.ended)return;
+    S.ended=reason||'expired';
+    Session.clear();
+    teardownLive();
+    if(S.heartbeat){clearInterval(S.heartbeat);S.heartbeat=null}
+    if(S.alertsTimer){clearInterval(S.alertsTimer);S.alertsTimer=null}
+    showPairing(S.ended);
+  }
+};
+function token(){return Session.token()}
+function setToken(v){Session.set(v)}
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]})}
 function icon(name){return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICONS[name]||ICONS.overview)+'</svg>'}
 function fmtMin(m){m=Math.max(0,Math.round(Number(m)||0));if(m<60)return m+' '+t('minutes');var h=Math.floor(m/60),r=m%60;return h+t('hours')+(r?' '+r+t('minutes'):'')}
@@ -84,18 +103,91 @@ function dt(ms){if(!ms)return t('not_reported');try{return new Date(Number(ms)).
 function dayLabel(key){try{return new Date(key+'T12:00:00').toLocaleDateString(S.lang==='fa'?'fa-IR':'en-GB',{weekday:'short'})}catch(e){return key}}
 function rel(ms){if(!ms)return t('never');var d=Date.now()-Number(ms);if(d<0)d=0;if(d<60000)return t('just_now');var m=Math.floor(d/60000);if(m<60)return m+'m '+t('ago');var h=Math.floor(m/60);if(h<24)return h+t('hours')+' '+t('ago');return Math.floor(h/24)+t('days')+' '+t('ago')}
 
+function apiError(message,status,code){var e=new Error(message);e.status=status||0;e.code=code||'';return e}
+var responseCache={},inFlight={},isOffline=false;
+function syncOfflineBar(){
+  var bar=document.getElementById('offlineBar');
+  if(bar)bar.hidden=!isOffline;
+}
+function setOffline(v){
+  if(isOffline===v){syncOfflineBar();return}
+  isOffline=v;
+  syncOfflineBar();
+}
+function invalidateCache(){responseCache={}}
+/**
+ * One place that talks to the Worker: bearer header, 15-second timeout, GET cache for ten
+ * seconds, and one shared promise per identical request so two pages opening at once do not
+ * both fetch. A 401 ends the session; a network or server fault never does.
+ */
 function api(path,opts){
   opts=opts||{};
-  var headers={'Content-Type':'application/json'};
-  if(token())headers.Authorization='Bearer '+token();
-  return fetch(path,{method:opts.method||'GET',headers:headers,body:opts.body?JSON.stringify(opts.body):undefined})
-    .then(function(r){
-      return r.json().catch(function(){return {error:'Invalid server response'}}).then(function(d){
-        if(r.status===401){setToken('');renderPairing();throw new Error('unauthorized')}
-        if(!r.ok||d.ok===false)throw new Error(d.error||('Request failed ('+r.status+')'));
-        return d;
-      });
+  var method=(opts.method||'GET').toUpperCase();
+  var key=method+' '+path+(opts.body?JSON.stringify(opts.body):'');
+  var ttl=opts.cache!=null?opts.cache:(method==='GET'?10000:0);
+  var hit=responseCache[key];
+  if(method==='GET'&&!opts.force&&hit&&Date.now()-hit.at<ttl)return Promise.resolve(hit.data);
+  if(inFlight[key])return inFlight[key];
+
+  var controller=typeof AbortController!=='undefined'?new AbortController():null;
+  var timer=setTimeout(function(){if(controller)controller.abort()},opts.timeout||15000);
+  var headers={'Accept':'application/json'};
+  if(opts.body)headers['Content-Type']='application/json';
+  if(Session.token())headers.Authorization='Bearer '+Session.token();
+
+  var request=fetch(path,{
+    method:method,
+    headers:headers,
+    body:opts.body?JSON.stringify(opts.body):undefined,
+    signal:controller?controller.signal:undefined,
+    cache:'no-store'
+  }).then(function(response){
+    return response.json().catch(function(){return {}}).then(function(data){
+      if(response.status===401||response.status===403){
+        Session.expire('expired');
+        throw apiError('Session expired.',''+response.status,'unauthorized');
+      }
+      if(!response.ok||data.ok===false){
+        throw apiError(data.error||('Request failed ('+response.status+')'),response.status,'server');
+      }
+      if(method==='GET')responseCache[key]={at:Date.now(),data:data};
+      // A ticket request is a read in disguise; only real mutations drop cached reads.
+      else if(path!=='/api/live/ticket')invalidateCache();
+      return data;
     });
+  }).catch(function(e){
+    if(e&&e.code)throw e;
+    if(e&&e.name==='AbortError')throw apiError('The server took too long to answer.',0,'timeout');
+    setOffline(true);
+    throw apiError('No connection to the server.',0,'offline');
+  }).then(function(value){
+    clearTimeout(timer);delete inFlight[key];setOffline(false);return value;
+  },function(e){
+    clearTimeout(timer);delete inFlight[key];throw e;
+  });
+
+  inFlight[key]=request;
+  return request;
+}
+function errorState(e,retry){
+  var offline=e&&e.code==='offline';
+  var title=offline?(S.lang==='fa'?'اتصال قطع است':'You are offline'):t('error');
+  var hint=offline
+    ?(S.lang==='fa'?'داده‌های ذخیره‌شده نمایش داده می‌شوند؛ با برگشتن اتصال دوباره تلاش می‌شود.':'The dashboard will retry as soon as the connection returns.')
+    :((e&&e.message)||String(e));
+  return '<div class="card" role="alert"><h3>'+esc(title)+'</h3><p class="muted small">'+esc(hint)+'</p>'+
+    '<button class="btn ghost sm" data-retry type="button">'+esc(t('retry'))+'</button></div>';
+}
+function showSplash(){
+  var root=document.getElementById('app');
+  if(root)root.innerHTML='<div style="min-height:60vh;display:grid;place-items:center"><div style="width:min(420px,90vw)">'+skeleton()+'</div></div>';
+}
+/* Filters and paging survive navigation: pages read and write here instead of locals. */
+var routeState={};
+function pageState(key,value){
+  var box=routeState[S.route]||(routeState[S.route]={});
+  if(arguments.length>1){box[key]=value;return value}
+  return box[key];
 }
 
 function toast(msg,kind){
@@ -173,7 +265,7 @@ function mobileNav(){
     var cnt=id==='alerts'&&S.alerts?'<span class="cnt">'+S.alerts+'</span>':'';
     html+='<a href="#/'+id+'" data-nav="'+id+'"><span class="ic">'+icon(id==='activity'?'activity':id)+'</span><span>'+esc(label)+'</span>'+cnt+'</a>';
   });
-  html+='<a href="#" id="moreBtn"><span class="ic">'+icon('settings')+'</span><span>'+esc(S.lang==='fa'?'بیشتر':'More')+'</span></a></nav>';
+  html+='<button type="button" id="moreBtn" class="more"><span class="ic">'+icon('settings')+'</span><span>'+esc(S.lang==='fa'?'بیشتر':'More')+'</span></button></nav>';
   return html;
 }
 
@@ -183,7 +275,8 @@ function renderShell(){
   document.documentElement.setAttribute('data-theme',S.theme);
   var root=document.getElementById('app');
   root.innerHTML=
-    '<a class="skip" href="#main">Skip to content</a>'+
+    '<button class="skip" id="skipLink" type="button">'+esc(S.lang==='fa'?'رفتن به محتوا':'Skip to content')+'</button>'+
+    '<div class="offlinebar" id="offlineBar" hidden>'+esc(S.lang==='fa'?'اتصال قطع است — داده‌های ذخیره‌شده نمایش داده می‌شوند':'Offline — showing the last data loaded')+'</div>'+
     '<div class="shell"><aside class="side"><div class="brand"><div class="mark">F</div><div><h1>FamilyGuard</h1><span>Parent console</span></div></div>'+
     navHtml()+
     '<div class="side-foot"><button class="btn ghost sm" id="langBtn">'+esc(S.lang==='fa'?'EN':'فا')+'</button>'+
@@ -196,21 +289,39 @@ function renderShell(){
     '<main class="content" id="main" tabindex="-1"></main></div></div>'+
     mobileNav()+'<div class="toast" id="toasts" aria-live="polite"></div>';
   document.getElementById('langBtn').onclick=function(){
-    S.lang=S.lang==='fa'?'en':'fa';localStorage.setItem(LS_LANG,S.lang);renderShell();route();
+    setLang(S.lang==='fa'?'en':'fa');
   };
   document.getElementById('themeBtn').onclick=function(){
-    S.theme=S.theme==='dark'?'light':'dark';localStorage.setItem(LS_THEME,S.theme);
-    document.documentElement.setAttribute('data-theme',S.theme);
-    document.getElementById('themeBtn').textContent=S.theme==='dark'?t('light'):t('dark');
+    setTheme(S.theme==='dark'?'light':'dark');
   };
   document.getElementById('bell').onclick=function(){location.hash='#/alerts'};
+  var skip=document.getElementById('skipLink');
+  if(skip)skip.onclick=function(){
+    var main=document.getElementById('main');
+    if(main){main.setAttribute('tabindex','-1');main.focus()}
+  };
   var more=document.getElementById('moreBtn');
   if(more)more.onclick=function(e){e.preventDefault();openMore()};
   document.querySelectorAll('[data-nav]').forEach(function(a){
     a.onclick=function(){markActive(a.getAttribute('data-nav'))};
   });
+  syncOfflineBar();
   tickClock();setInterval(tickClock,30000);
   updateBell();
+}
+/* Language and theme are applied in place. A reload would drop the session view. */
+function setLang(lang){
+  S.lang=lang==='fa'?'fa':'en';
+  try{localStorage.setItem(LS_LANG,S.lang)}catch(e){}
+  renderShell();
+  route({force:true});
+}
+function setTheme(theme){
+  S.theme=theme==='light'?'light':'dark';
+  try{localStorage.setItem(LS_THEME,S.theme)}catch(e){}
+  document.documentElement.setAttribute('data-theme',S.theme);
+  var button=document.getElementById('themeBtn');
+  if(button)button.textContent=S.theme==='dark'?t('light'):t('dark');
 }
 function openMore(){
   var wrap=document.createElement('div');wrap.className='sheet';wrap.setAttribute('role','dialog');wrap.setAttribute('aria-modal','true');
@@ -246,8 +357,13 @@ function setLive(state,detail){
 }
 
 var liveSource=null,liveTimer=null;
+function teardownLive(){
+  if(liveSource){try{liveSource.close()}catch(e){}liveSource=null}
+  if(liveTimer){clearInterval(liveTimer);liveTimer=null}
+}
 function startLive(){
-  if(!token())return;
+  if(!Session.token())return;
+  teardownLive();
   api('/api/live/ticket',{method:'POST'}).then(function(ticket){
     var qs='?d='+encodeURIComponent(ticket.deviceId)+'&e='+ticket.exp+'&s='+encodeURIComponent(ticket.sig)+'&since='+S.live.cursor;
     if(liveSource){try{liveSource.close()}catch(e){}}
@@ -286,15 +402,19 @@ function startPolling(){
   },20000);
 }
 
-function renderPairing(){
+function showPairing(reason){
   document.documentElement.setAttribute('dir',S.lang==='fa'?'rtl':'ltr');
+  document.documentElement.setAttribute('lang',S.lang);
+  var reasonText=reason==='expired'
+    ?(S.lang==='fa'?'نشست شما منقضی یا باطل شد. کد تازه‌ای از گوشی بگیرید.':'Your session expired or was revoked. Enter a fresh code from the phone.')
+    :'';
   var root=document.getElementById('app');
   root.innerHTML='<div style="min-height:100vh;display:grid;place-items:center;padding:24px">'+
     '<div class="card" style="max-width:420px;width:100%">'+
     '<div class="brand" style="padding:0 0 10px"><div class="mark">F</div><div><h1>FamilyGuard</h1><span>Parent console</span></div></div>'+
     '<h3 style="font-size:18px">'+esc(t('pair_title'))+'</h3><p class="muted small">'+esc(t('pair_hint'))+'</p>'+
     '<div style="margin-top:14px"><label class="f" for="code">Code</label><input class="input mono" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="000000000000"></div>'+
-    '<p class="small" id="pairMsg" style="color:var(--danger);min-height:18px"></p>'+
+    '<p class="small" id="pairMsg" role="status" style="color:var(--danger);min-height:18px">'+esc(reasonText)+'</p>'+
     '<button class="btn" id="pairBtn" style="width:100%">'+esc(t('pair_btn'))+'</button>'+
     '<p class="tiny muted" style="margin-top:14px">'+esc(S.lang==='fa'?'کد روی گوشی در صفحه FamilyGuard، بخش «اتصال والد» نمایش داده می‌شود و ۱۰ دقیقه اعتبار دارد.':'The code appears on the phone in FamilyGuard under Parent connection, and expires after 10 minutes.')+'</p>'+
     '</div></div>';
@@ -302,61 +422,107 @@ function renderPairing(){
     var code=(document.getElementById('code').value||'').trim();
     var msg=document.getElementById('pairMsg');
     if(!/^[0-9]{12}$/.test(code)){msg.textContent=S.lang==='fa'?'کد باید ۱۲ رقم باشد.':'The code is 12 digits.';return}
-    this.disabled=true;var btn=this;
+    var btn=this;btn.disabled=true;
     fetch('/api/pair/claim',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:code})})
       .then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d}})})
       .then(function(res){
         if(!res.ok||!res.d.parentToken){msg.textContent=res.d.error||t('pair_error');btn.disabled=false;return}
-        setToken(res.d.parentToken);boot();
+        Session.set(res.d.parentToken);
+        S.ended='';
+        invalidateCache();
+        boot();
       }).catch(function(e){msg.textContent=e.message;btn.disabled=false});
   };
   document.getElementById('code').addEventListener('keydown',function(e){if(e.key==='Enter')document.getElementById('pairBtn').click()});
 }
 
-function route(){
-  var hash=(location.hash||'#/overview').replace(/^#\/?/,'')||'overview';
-  if(!NAV.some(function(n){return n.id===hash}))hash='overview';
-  S.route=hash;
-  markActive(hash);
-  var page=window.FG_PAGES&&FG_PAGES[hash];
+var ROUTE_IDS={};NAV.forEach(function(n){ROUTE_IDS[n.id]=true});
+function currentRoute(){
+  var raw=(location.hash||'').replace(/^#\/?/,'');
+  raw=raw.split('?')[0].replace(/\/+$/,'');
+  return raw||'overview';
+}
+/**
+ * Renders the current hash. Unknown routes are rewritten with replace() so Back does not
+ * bounce between a bad URL and itself. Re-entering the same route is a no-op unless a
+ * caller asks for a forced refresh, which keeps navigation from refetching everything.
+ */
+function route(opts){
+  opts=opts||{};
+  var id=currentRoute();
+  if(!ROUTE_IDS[id]){location.replace('#/overview');return}
+  if(!Session.token()){showPairing('');return}
+  if(S.route===id&&!opts.force){markActive(id);return}
+  S.route=id;
+  markActive(id);
+  var page=window.FG_PAGES&&FG_PAGES[id];
   var main=document.getElementById('main');
   var title=document.getElementById('pageTitle'),sub=document.getElementById('pageSub');
-  if(title)title.textContent=t('nav_'+navKey(hash));
+  if(title)title.textContent=t('nav_'+navKey(id));
   if(sub)sub.textContent='';
+  document.title='FamilyGuard — '+t('nav_'+navKey(id));
   if(!main)return;
   if(!page){main.innerHTML=emptyState(t('unavailable'),'');return}
   main.innerHTML=skeleton();
-  document.title='FamilyGuard — '+t('nav_'+navKey(hash));
+  try{window.scrollTo(0,0)}catch(e){}
+  var generation=++S.renderId;
   function failed(e){
-    if(String(e&&e.message)==='unauthorized')return;
-    main.innerHTML='<div class="card"><h3>'+esc(t('error'))+'</h3><p class="muted small">'+esc((e&&e.message)||String(e))+'</p>'+
-      '<button class="btn ghost" onclick="location.reload()">'+esc(t('retry'))+'</button></div>';
+    if(!e||e.code==='unauthorized')return;
+    if(generation!==S.renderId)return;
+    main.innerHTML=errorState(e);
+    var retry=main.querySelector('[data-retry]');
+    if(retry)retry.onclick=function(){route({force:true})};
   }
-  try {
-    Promise.resolve(page.render(main)).catch(failed);
-  } catch (e) {
-    failed(e);
+  try{Promise.resolve(page.render(main)).catch(failed)}catch(e){failed(e)}
+}
+
+function applyOverview(d){
+  if(!d)return;
+  S.alerts=d.alerts?d.alerts.unread:0;
+  S.device=d.device;
+  updateBell();
+  if(d.device&&d.device.status){
+    setLive(d.device.status.state,d.device.status.lastSeen?t('last_contact')+': '+rel(d.device.status.lastSeen):t('never'));
   }
 }
 
+/**
+ * Restores the stored session, confirms it once, and only then paints the shell. A failed
+ * check is not an expired token: only a 401 from the server sends the user to pairing.
+ */
 function boot(){
-  if(!token()){renderPairing();return}
   S.lang=localStorage.getItem(LS_LANG)||'en';
   S.theme=localStorage.getItem(LS_THEME)||'dark';
-  renderShell();
-  window.addEventListener('hashchange',route);
-  route();
-  api('/api/overview').then(function(d){
-    S.alerts=d.alerts?d.alerts.unread:0;S.device=d.device;updateBell();
-    setLive(d.device.status.state,d.device.status.lastSeen?t('last_contact')+': '+rel(d.device.status.lastSeen):t('never'));
-  }).catch(function(){});
-  startLive();
-  setInterval(function(){api('/api/overview').then(function(d){S.alerts=d.alerts?d.alerts.unread:0;updateBell()}).catch(function(){})},60000);
+  S.ended='';
+  if(!Session.token()){showPairing('');return}
+  showSplash();
+  api('/api/overview',{cache:0,timeout:9000}).then(function(d){
+    applyOverview(d);
+    renderShell();
+    route();
+    startLive();
+    if(S.heartbeat)clearInterval(S.heartbeat);
+    S.heartbeat=setInterval(function(){
+      api('/api/overview',{cache:0}).then(applyOverview).catch(function(){});
+    },60000);
+  }).catch(function(e){
+    if(e&&e.code==='unauthorized')return;
+    renderShell();
+    route();
+    setOffline(!!(e&&e.code==='offline'));
+  });
 }
 
+window.addEventListener('hashchange',function(){route()});
+window.addEventListener('online',function(){setOffline(false);route({force:true})});
+window.addEventListener('offline',function(){setOffline(true)});
+
 window.FG={S:S,t:t,esc:esc,api:api,icon:icon,fmtMin:fmtMin,fmtNum:fmtNum,dt:dt,rel:rel,dayLabel:dayLabel,
-  pill:pill,emptyState:emptyState,skeleton:skeleton,bars:bars,toast:toast,confirmDialog:confirmDialog,
-  setLive:setLive,updateBell:updateBell,route:route,token:token,setToken:setToken,renderPairing:renderPairing,
+  pill:pill,emptyState:emptyState,errorState:errorState,skeleton:skeleton,bars:bars,toast:toast,confirmDialog:confirmDialog,
+  setLive:setLive,updateBell:updateBell,route:route,go:function(id){location.hash='#/'+id},
+  token:token,setToken:setToken,Session:Session,renderPairing:showPairing,showPairing:showPairing,
+  invalidate:invalidateCache,state:pageState,online:function(){return !isOffline},
+  setLang:setLang,setTheme:setTheme,
   onLiveStatus:null,onLiveEvent:null};
 
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();

@@ -41,6 +41,37 @@ Nothing is dropped when the phone is offline. Rows stay in a local SQLite outbox
 WorkManager retries them with a network constraint, including after a reboot. The 30-second
 loop is what makes the dashboard current; WorkManager is the backstop.
 
+## Dashboard internals
+
+The console is one HTML document with a hash router; every section is a function that
+renders into `#main`. Three rules keep it predictable:
+
+- **Routing.** `#/apps`, `#/devices` and the rest render in place. The router listens to
+  `hashchange` once, ignores a repeat of the route already on screen, and rewrites unknown
+  hashes to `#/overview` with `replace()` so Back never bounces. Nothing in the console calls
+  `location.reload()`; language and theme switch in place.
+- **Session.** The parent token lives in `localStorage`. On load the console confirms it with
+  one `/api/overview` call before painting anything, so a refresh or a browser restart lands
+  straight on the requested page. Only a 401 or 403 ends a session, and it says so on the
+  pairing screen. A network failure or a 5xx never logs anyone out.
+- **Requests.** One client adds the bearer header, aborts after 15 seconds, caches GET
+  responses for ten seconds and shares a single promise between identical in-flight calls.
+  Mutations clear the cache. A failed page shows a retry button; a dead network shows an
+  offline bar and keeps the last data on screen.
+
+Filters on the Activity, Communications, Screen Time and Reports pages are remembered per
+route, so navigating away and back keeps the selection.
+
+## Dashboard tests
+
+`npm test` runs the backend suite plus `test/dashboard.test.mjs`, which loads the real
+`DASHBOARD_HTML` in jsdom and drives it: all thirteen routes render, navigation never
+reloads the document, a stored token restores the session, a 401 returns to pairing and
+clears storage, a 500 and an offline fetch keep the session, revisiting a route does not
+refetch, Back and Forward land on the right page, filters survive navigation, and every
+`/api/...` path the UI calls is exercised against the real worker handlers (no 404, no
+401). Run only the console tests with `npm run test:dashboard`.
+
 ## Important limitations
 
 - Saved screen-time, app and website rules are configuration only. Android-side enforcement/blocking is NOT implemented.
