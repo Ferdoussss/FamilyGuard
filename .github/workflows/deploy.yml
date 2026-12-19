@@ -31,7 +31,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          # node:sqlite backs the integration tests, so they run real SQL.
+          node-version: "24"
       - run: npm install --no-audit --no-fund
       - run: npm run check
       - run: npm test

@@ -327,6 +327,7 @@ class NotificationCollector : NotificationListenerService() {
 
     companion object {
         const val CHANNEL_ID = "familyguard_status"
+        const val GROUP_ID = "familyguard_service"
         const val NOTICE_ID = 4101
 
         /**
@@ -349,7 +350,11 @@ class NotificationCollector : NotificationListenerService() {
                         NotificationManager.IMPORTANCE_LOW
                     ).apply {
                         description =
-                            "Shows while FamilyGuard is sharing activity with the parent dashboard."
+                            "Required by Android while FamilyGuard shares activity with the parent dashboard. " +
+                                "It cannot be hidden by the app; you can silence it here or stop sharing from the " +
+                                "FamilyGuard screen at any time."
+                        setShowBadge(false)
+                        lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                     }
                 )
             }
@@ -364,6 +369,11 @@ class NotificationCollector : NotificationListenerService() {
                 .setContentText("Notification access is on. Tap to review or turn it off.")
                 .setSmallIcon(android.R.drawable.ic_menu_info_details)
                 .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setShowWhen(false)
+                .setLocalOnly(true)
+                .setCategory(Notification.CATEGORY_SERVICE)
+                .setGroup(GROUP_ID)
                 .setContentIntent(open)
                 .build()
             manager.notify(NOTICE_ID, notification)

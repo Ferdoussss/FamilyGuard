@@ -100,7 +100,14 @@ object EventUploader {
             }
 
             val response = try {
-                post("/api/events", JSONObject().put("events", events).put("appVersion", version), token)
+                post(
+                    "/api/events",
+                    JSONObject()
+                        .put("events", events)
+                        .put("appVersion", version)
+                        .put("categories", org.json.JSONArray(CollectorConsent.enabledList(context))),
+                    token
+                )
             } catch (e: Exception) {
                 // Keep every row; the next run retries.
                 recordFailure(context, e.message ?: "Upload failed")
