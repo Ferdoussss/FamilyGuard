@@ -25,12 +25,24 @@
         android:supportsRtl="true">
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="false" />
+
+        <!--
+          The launcher entry is an alias, which is what the hide option switches off.
+          MainActivity itself stays enabled, so the sharing notification keeps opening
+          the app and Settings > Apps keeps listing it.
+        -->
+        <activity-alias
+            android:name=".Launcher"
+            android:enabled="true"
+            android:exported="true"
+            android:label="FamilyGuard"
+            android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
 
         <!--
           Bound by the system only. BIND_NOTIFICATION_LISTENER_SERVICE is a signature

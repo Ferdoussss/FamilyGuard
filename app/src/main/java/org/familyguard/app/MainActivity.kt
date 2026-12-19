@@ -48,6 +48,14 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        if (AppLock.isLocked(this)) {
+            showLockScreen()
+            return
+        }
+        route()
+    }
+
+    private fun route() {
         val decision = try {
             SetupConsentStore.readDecision(this)
         } catch (e: Exception) {
@@ -62,8 +70,55 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Shown instead of the app when a passcode is set and the grace period passed. */
+    private fun showLockScreen() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(48), dp(24), dp(24))
+            setBackgroundColor(0xFFF4F7FC.toInt())
+        }
+        root.addView(label("FamilyGuard is locked", 24f, true))
+        root.addView(space(8))
+        root.addView(label(
+            "Enter the passcode set on this phone to open FamilyGuard.",
+            14f,
+            false
+        ))
+        root.addView(space(20))
+        val input = android.widget.EditText(this).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or
+                android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            hint = "Passcode"
+            setSingleLine()
+        }
+        root.addView(input)
+        root.addView(space(12))
+        val message = label("", 13f, false)
+        root.addView(message)
+        root.addView(space(8))
+        root.addView(button("Unlock") {
+            if (AppLock.matches(this, input.text.toString().trim())) {
+                AppLock.markUnlocked(this)
+                route()
+            } else {
+                message.text = "Wrong passcode."
+                input.setText("")
+            }
+        })
+        root.addView(space(24))
+        root.addView(card(
+            "Monitoring is still visible",
+            "The passcode protects this screen, not the monitoring. The \"FamilyGuard is sharing activity\" notification stays in the shade, and the phone user can stop collection at any time in Android Settings > Notification access, or stop the app in Settings > Apps."
+        ))
+        setContentView(root)
+    }
+
     override fun onResume() {
         super.onResume()
+        if (::status.isInitialized && AppLock.isLocked(this)) {
+            showLockScreen()
+            return
+        }
         if (::status.isInitialized) refresh()
         // Coming back from Settings > Notification access should finish the switch the
         // phone user already confirmed, instead of leaving the category off until they
@@ -210,7 +265,7 @@ class MainActivity : Activity() {
         root.addView(space(18))
         root.addView(card(
             "Your privacy comes first",
-            "This app shares only the categories switched on below, and only after the phone user starts pairing and the parent claims the one-time code. Every category is off until the phone user turns it on. Banking, authenticator and password-manager apps are always skipped, and one-time codes are replaced before anything leaves the phone. FamilyGuard never hides itself."
+            "This app shares only the categories switched on below, and only after the phone user starts pairing and the parent claims the one-time code. Every category is off until the phone user turns it on. Banking, authenticator and password-manager apps are always skipped, and one-time codes are replaced before anything leaves the phone. FamilyGuard never hides what it does: the sharing notification is always visible and the app is always listed in Settings > Apps."
         ))
         root.addView(space(18))
 
@@ -256,6 +311,34 @@ class MainActivity : Activity() {
         root.addView(button("Disconnect this phone", secondary = true) { disconnect() })
 
         root.addView(space(20))
+        root.addView(sectionTitle("This phone's screen"))
+        root.addView(button(
+            if (LauncherIcon.isHidden(this)) "Show FamilyGuard in the app list"
+            else "Hide FamilyGuard from the app list"
+        ) { toggleLauncherIcon() })
+        root.addView(button(
+            if (AppLock.isEnabled(this)) "Change passcode" else "Set a passcode"
+        ) { promptPasscode() })
+        if (AppLock.isEnabled(this)) {
+            root.addView(button("Remove passcode", secondary = true) {
+                AlertDialog.Builder(this)
+                    .setTitle("Remove passcode?")
+                    .setMessage("FamilyGuard will open without a passcode.")
+                    .setPositiveButton("Remove") { _, _ ->
+                        AppLock.clear(this)
+                        recreate()
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            })
+        }
+        root.addView(label(
+            "Hiding the icon only removes the launcher shortcut. FamilyGuard stays in Settings > Apps, the sharing notification stays visible, and tapping that notification opens this screen. The passcode locks this screen only.",
+            12f,
+            false
+        ))
+
+        root.addView(space(20))
         root.addView(sectionTitle("How usage sharing works"))
         root.addView(card(
             "On this phone",
@@ -263,6 +346,59 @@ class MainActivity : Activity() {
         ))
         root.addView(space(12))
         root.addView(label("FamilyGuard • Version " + appVersion(), 12f, false))
+    }
+
+    private fun toggleLauncherIcon() {
+        val hide = !LauncherIcon.isHidden(this)
+        LauncherIcon.setHidden(this, hide)
+        AlertDialog.Builder(this)
+            .setTitle(if (hide) "Icon hidden" else "Icon shown")
+            .setMessage(
+                if (hide) {
+                    "FamilyGuard no longer appears in the app list or drawer.\n\n" +
+                        "It is still in Settings > Apps, the sharing notification is still " +
+                        "shown, and tapping that notification opens this screen. You can bring " +
+                        "the icon back from this screen at any time."
+                } else {
+                    "FamilyGuard is back in the app list."
+                }
+            )
+            .setPositiveButton("OK") { _, _ -> recreate() }
+            .show()
+    }
+
+    private fun promptPasscode() {
+        val input = android.widget.EditText(this).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or
+                android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            hint = "4 to 8 digits"
+            setSingleLine()
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(if (AppLock.isEnabled(this)) "Change passcode" else "Set a passcode")
+            .setMessage(
+                "The passcode is asked for when this screen opens, and again after two " +
+                    "minutes away. It does not stop collection, and it does not hide the " +
+                    "sharing notification.\n\nIf you forget it, the only way back in is to " +
+                    "clear FamilyGuard's data or reinstall it, which also removes the pairing."
+            )
+            .setView(input)
+            .setPositiveButton("Save", null)
+            .setNegativeButton("Cancel", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val pin = input.text.toString().trim()
+                if (pin.length < 4 || pin.length > 8) {
+                    input.error = "Use 4 to 8 digits."
+                    return@setOnClickListener
+                }
+                AppLock.setPin(this, pin)
+                dialog.dismiss()
+                recreate()
+            }
+        }
+        dialog.show()
     }
 
     private fun startPairing() {
