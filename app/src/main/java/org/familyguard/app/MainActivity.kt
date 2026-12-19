@@ -42,6 +42,7 @@ class MainActivity : Activity() {
     private lateinit var callsButton: Button
     private lateinit var smsButton: Button
     private var pendingCategory: String? = null
+    private var awaitingNotificationAccess = false
     private val prefs by lazy { getSharedPreferences("familyguard_v15", Context.MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,6 +65,22 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (::status.isInitialized) refresh()
+        // Coming back from Settings > Notification access should finish the switch the
+        // phone user already confirmed, instead of leaving the category off until they
+        // find the button a second time.
+        if (awaitingNotificationAccess && hasNotificationAccess()) {
+            awaitingNotificationAccess = false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                !hasPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+            ) {
+                requestPermissions(
+                    arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), REQUEST_CATEGORY
+                )
+            }
+            enableCategory(CollectorConsent.NOTIFICATIONS)
+            return
+        }
+        refreshSharing()
     }
 
     private fun showFirstRunConsent() {
@@ -373,6 +390,11 @@ class MainActivity : Activity() {
         text.append(if (calls && hasPermission(android.Manifest.permission.READ_CALL_LOG)) "Call log: sharing" else if (calls) "Call log: on, waiting for permission" else "Call log: off")
         text.append("\n")
         text.append(if (sms && hasPermission(android.Manifest.permission.READ_SMS)) "SMS: sharing" else if (sms) "SMS: on, waiting for permission" else "SMS: off")
+        text.append("\n")
+        text.append(
+            if (hasNotificationAccess()) "Android notification access: granted"
+            else "Android notification access: NOT granted (needed to read notifications)"
+        )
         text.append("\n\n")
         text.append(
             if (queued == 0) "Nothing waiting to upload."
@@ -411,8 +433,9 @@ class MainActivity : Activity() {
                 "A permanent notification will remind you that this is on. You can stop it here at any time."
         ) {
             if (!hasNotificationAccess()) {
+                awaitingNotificationAccess = true
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                details.text = "Grant notification access for FamilyGuard, then tap the button again."
+                details.text = "Switch on notification access for FamilyGuard in the list, then come back. Sharing starts on its own."
                 return@confirmEnable
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
