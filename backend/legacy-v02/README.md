@@ -46,3 +46,65 @@ The dashboard intentionally does not return precise stored location coordinates 
 - Android app usage reports are grouped by UTC calendar day to match the Stage 2 API dashboard query.
 - The Android screen labels this explicitly as a UTC day; the UTC day boundary may differ from the phone's local midnight.
 - The app marks a sync successful only after the legacy report and any available Stage 2 usage upload complete. A 404 from the Stage 2 route is tolerated for compatibility with the currently deployed legacy Worker.
+
+## Live view (v2.0.0)
+
+Server-Sent Events, with a polling fallback. EventSource cannot send headers, so the
+dashboard exchanges its parent bearer token for a ticket signed with that device's
+parent-token hash. The token itself never appears in a URL, and tickets expire in two
+minutes.
+
+| Endpoint | Who | Purpose |
+|---|---|---|
+| `POST /api/live/ticket` | parent | `{deviceId, exp, sig}` for the stream |
+| `GET /api/live/stream?d&e&s&since` | ticket | `event: activity` per new row, `event: status` every 6s, closes after 45s |
+| `GET /api/live/state?since` | parent | one-shot snapshot: status, cursor, events after the cursor |
+
+Status comes from `devices.last_seen`: `online` under 3 minutes, `delayed` under 15,
+`offline` beyond that, `never` when the device has never reported. The dashboard shows
+these as a pill and says "no contact yet" rather than guessing. The stream closes by
+design every 45 seconds; the client reconnects with a fresh ticket, and after three
+failures it falls back to polling `/api/live/state` every 20 seconds. Duplicate rows are
+dropped client-side by event id.
+
+## Category requests (v2.0.0)
+
+Migration `0006_legacy_v02_config.sql` adds `fg_audit`, `fg_category_requests`, and two
+reporting columns on `fg_device_settings`. It is additive and safe to run on the live
+database; `ALTER TABLE ... ADD COLUMN` will fail if run twice.
+
+| Endpoint | Who | Purpose |
+|---|---|---|
+| `POST /api/config/request` | parent | ask the phone for a category; rejected unless it is one of `notifications`, `calls`, `sms` |
+| `POST /api/config/withdraw` | parent | cancel a pending request |
+| `GET /api/config/requests` | parent | supported list, phone-reported categories, pending and decided requests |
+| `GET /api/audit` | parent | last 50 configuration events |
+| `GET /api/config` | device | pending requests for this phone |
+| `POST /api/config/decide` | device | `{id, decision: approved\|declined}` |
+
+A request is only a request. The phone user sees a banner with Allow and Decline, and
+nothing is enabled until they tap Allow. This is deliberate: switching a collector on
+from a web page, with no one on the phone knowing, is the behaviour this design refuses.
+The parent can still pause everything immediately, and can turn categories off, because
+both only reduce collection.
+
+The device reports which categories are actually on with each ingest (`categories` in
+the `/api/events` body), so the dashboard shows the phone's real state instead of an
+assumption.
+
+Authorization is per device token: `parentFor` resolves the bearer token to exactly one
+`device_id`, and every query is scoped to it. There is no cross-device read path. The
+tests cover a second family failing to see the first family's requests.
+
+## Notification behaviour (v2.0.0)
+
+The status notification uses one channel, one notification id, `setOngoing(true)`,
+`setOnlyAlertOnce(true)`, `setLocalOnly(true)`, and `CATEGORY_SERVICE`, so repeated
+posts do not buzz or duplicate. The channel description states that Android requires the
+notification and that the app cannot hide it.
+
+The app does not suppress this notification. On Android 13+ an app cannot remove or hide
+a foreground-service notification; attempts to do so violate Play policy and, in this
+app, would turn a visible sharing tool into a covert one. The phone user can silence the
+channel or block notifications entirely from Android Settings, and that is the supported
+way to make it quieter.

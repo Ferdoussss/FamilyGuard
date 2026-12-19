@@ -246,7 +246,7 @@ export function normalizeEvent(raw, nowMs = Date.now()) {
 
 /* ------------------------------------------------------------------- auth */
 
-async function deviceFor(request, env) {
+export async function deviceFor(request, env) {
   const token = bearerOf(request);
   if (!token) return null;
   return env.DB.prepare(
@@ -256,12 +256,24 @@ async function deviceFor(request, env) {
     .first();
 }
 
-async function parentFor(request, env) {
+export async function parentFor(request, env) {
   const token = bearerOf(request);
   if (!token) return null;
   return env.DB.prepare("SELECT device_id FROM devices WHERE parent_token_hash = ?")
     .bind(await sha256(token))
     .first();
+}
+
+async function auditChange(env, deviceId, action) {
+  try {
+    await env.DB.prepare(
+      "INSERT INTO fg_audit(id,device_id,actor,action,detail,created_at) VALUES(?,?,?,?,?,?)",
+    )
+      .bind(crypto.randomUUID(), deviceId, "parent", action, "", Math.floor(Date.now() / 1000))
+      .run();
+  } catch {
+    // The audit trail must not break the operation it records.
+  }
 }
 
 async function isPaused(deviceId, env) {
@@ -274,6 +286,9 @@ async function isPaused(deviceId, env) {
 }
 
 /* ----------------------------------------------------------------- routes */
+
+/** The categories this build can collect. Anything else is rejected on both sides. */
+export const SUPPORTED_CATEGORIES = ["notifications", "calls", "sms"];
 
 export async function handleEvents(request, env, url = new URL(request.url)) {
   const path = url.pathname;
@@ -292,6 +307,19 @@ export async function handleEvents(request, env, url = new URL(request.url)) {
       return fail(e.message);
     }
     if (!Array.isArray(body.events)) return fail("events must be an array.");
+    // The phone states which collectors are on; the dashboard shows that, not a guess.
+    if (Array.isArray(body.categories)) {
+      const reported = body.categories
+        .map((value) => String(value || "").toLowerCase())
+        .filter((value) => SUPPORTED_CATEGORIES.includes(value));
+      await env.DB.prepare(
+        "INSERT INTO fg_device_settings(device_id,events_paused,categories,categories_at,updated_at) " +
+          "VALUES(?,0,?,?,?) ON CONFLICT(device_id) DO UPDATE SET categories=excluded.categories, " +
+          "categories_at=excluded.categories_at, updated_at=excluded.updated_at",
+      )
+        .bind(device.device_id, JSON.stringify(reported), Math.floor(Date.now() / 1000), Math.floor(Date.now() / 1000))
+        .run();
+    }
     if (body.events.length > MAX_EVENTS_PER_BATCH) {
       return fail(`events must contain at most ${MAX_EVENTS_PER_BATCH} entries.`);
     }
@@ -503,6 +531,7 @@ export async function handleEvents(request, env, url = new URL(request.url)) {
     )
       .bind(device.device_id, paused, Math.floor(Date.now() / 1000))
       .run();
+    await auditChange(env, device.device_id, paused === 1 ? "events.paused" : "events.resumed");
     return json({ ok: true, paused: paused === 1 });
   }
 
@@ -642,7 +671,7 @@ const SELECT_EVENTS =
   "AND d.event_type != e.event_type) END AS source_deleted " +
   "FROM fg_events e";
 
-function shapeEvent(row) {
+export function shapeEvent(row) {
   let payload = {};
   try {
     payload = JSON.parse(row.payload);

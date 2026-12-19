@@ -53,6 +53,7 @@ class EventSyncWorker(context: Context, params: WorkerParameters) : Worker(conte
         }
         return try {
             if (isStopped) return Result.success()
+            ConfigSync.refresh(applicationContext)
             EventSync.run(applicationContext)
             Result.success()
         } catch (e: Exception) {

@@ -38,6 +38,8 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var details: TextView
     private lateinit var sharingStatus: TextView
+    private lateinit var requestBox: LinearLayout
+    private var pendingRequestId: String? = null
     private lateinit var notificationsButton: Button
     private lateinit var callsButton: Button
     private lateinit var smsButton: Button
@@ -115,6 +117,12 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (isPaired()) {
+            Thread {
+                ConfigSync.refresh(this)
+                runOnUiThread { renderRequests() }
+            }.start()
+        }
         if (::status.isInitialized && AppLock.isLocked(this)) {
             showLockScreen()
             return
@@ -125,6 +133,10 @@ class MainActivity : Activity() {
         // find the button a second time.
         if (awaitingNotificationAccess && hasNotificationAccess()) {
             awaitingNotificationAccess = false
+            pendingRequestId?.let { id ->
+                pendingRequestId = null
+                recordDecision(id, "approved")
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 !hasPermission(android.Manifest.permission.POST_NOTIFICATIONS)
             ) {
@@ -269,6 +281,10 @@ class MainActivity : Activity() {
         ))
         root.addView(space(18))
 
+        requestBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(requestBox)
+        renderRequests()
+
         root.addView(sectionTitle("Device permission"))
         status = label("Checking Usage Access…", 15f, true)
         root.addView(card("Usage Access and today's activity", status))
@@ -291,7 +307,7 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         })
         root.addView(label(
-            "Each category is off until someone using this phone turns it on and confirms what is collected. Turning a category off stops collection immediately. The parent dashboard can pause everything, but it cannot switch a category on from the web.",
+            "Each category is off until someone using this phone turns it on and confirms what is collected. Turning a category off stops collection immediately. The parent dashboard can pause everything and can ask for a category, but it cannot switch one on from the web. A request appears here as a banner, and only someone holding this phone can allow it.",
             12f,
             false
         ))
@@ -513,6 +529,83 @@ class MainActivity : Activity() {
 
     /* ---------------------------------------------------- activity categories */
 
+    /**
+     * A parent asked for a category. It is only a request: the phone user decides, and
+     * nothing is switched on until they tap Allow here.
+     */
+    private fun renderRequests() {
+        if (!::requestBox.isInitialized) return
+        requestBox.removeAllViews()
+        val pending = try {
+            ConfigSync.pending(this)
+        } catch (_: Exception) {
+            emptyList()
+        }
+        if (pending.isEmpty()) return
+        for (request in pending) {
+            val name = when (request.category) {
+                CollectorConsent.NOTIFICATIONS -> "notifications"
+                CollectorConsent.CALLS -> "the call log"
+                CollectorConsent.SMS -> "SMS messages"
+                else -> request.category
+            }
+            val cardView = card(
+                "Parent asked to share $name",
+                "Someone with the dashboard code asked for this category. Nothing has been switched on. Allow starts sharing it now and tells the dashboard; Decline leaves it off."
+            )
+            requestBox.addView(cardView)
+            requestBox.addView(button("Allow sharing $name") { approveRequest(request) })
+            requestBox.addView(button("Decline", secondary = true) { declineRequest(request) })
+            requestBox.addView(space(14))
+        }
+    }
+
+    private fun approveRequest(request: ConfigSync.Request) {
+        val ready = when (request.category) {
+            CollectorConsent.NOTIFICATIONS -> hasNotificationAccess()
+            CollectorConsent.CALLS -> hasPermission(android.Manifest.permission.READ_CALL_LOG)
+            CollectorConsent.SMS -> hasPermission(android.Manifest.permission.READ_SMS)
+            else -> false
+        }
+        if (!ready) {
+            pendingRequestId = request.id
+            when (request.category) {
+                CollectorConsent.NOTIFICATIONS -> {
+                    awaitingNotificationAccess = true
+                    startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                }
+                CollectorConsent.CALLS -> {
+                    pendingCategory = CollectorConsent.CALLS
+                    requestPermissions(arrayOf(android.Manifest.permission.READ_CALL_LOG), REQUEST_CATEGORY)
+                }
+                CollectorConsent.SMS -> {
+                    pendingCategory = CollectorConsent.SMS
+                    requestPermissions(arrayOf(android.Manifest.permission.READ_SMS), REQUEST_CATEGORY)
+                }
+            }
+            details.text = "Android has to grant the permission first. The request stays pending until it does."
+            return
+        }
+        enableCategory(request.category)
+        recordDecision(request.id, "approved")
+    }
+
+    private fun declineRequest(request: ConfigSync.Request) {
+        recordDecision(request.id, "declined")
+    }
+
+    private fun recordDecision(id: String, decision: String) {
+        Thread {
+            val sent = ConfigSync.decide(this, id, decision)
+            if (sent) ConfigSync.forget(this, id)
+            runOnUiThread {
+                if (!sent) details.text = "Could not send the answer. It will be asked again at the next sync."
+                renderRequests()
+                refreshSharing()
+            }
+        }.start()
+    }
+
     private fun refreshSharing() {
         if (!::sharingStatus.isInitialized) return
         val notifications = CollectorConsent.isEnabled(this, CollectorConsent.NOTIFICATIONS)
@@ -652,6 +745,7 @@ class MainActivity : Activity() {
         EventScheduler.schedule(this)
         EventScheduler.enqueueNow(this)
         refreshSharing()
+        renderRequests()
     }
 
     private fun disableCategory(category: String) {
@@ -688,7 +782,15 @@ class MainActivity : Activity() {
         if (requestCode != REQUEST_CATEGORY || category == null) return
         val granted = grantResults.isNotEmpty() &&
             grantResults.all { it == PackageManager.PERMISSION_GRANTED }
-        if (granted) enableCategory(category) else refreshSharing()
+        if (granted) {
+            enableCategory(category)
+            pendingRequestId?.let { id ->
+                pendingRequestId = null
+                recordDecision(id, "approved")
+            }
+        } else {
+            refreshSharing()
+        }
     }
 
     private fun isPaired(): Boolean = prefs.getBoolean("paired", false)

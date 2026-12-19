@@ -24,6 +24,9 @@ object CollectorConsent {
         prefs(context).edit().putBoolean(category, enabled).apply()
     }
 
+    fun enabledList(context: Context): List<String> =
+        listOf(NOTIFICATIONS, CALLS, SMS).filter { isEnabled(context, it) }
+
     fun anyEnabled(context: Context): Boolean =
         isEnabled(context, NOTIFICATIONS) || isEnabled(context, CALLS) || isEnabled(context, SMS)
 }
