@@ -44,6 +44,7 @@ class NotificationCollector : NotificationListenerService() {
         try {
             if (!shouldCapture(notification)) return
             EventOutbox.enqueue(this, buildEvent(notification))
+            EventScheduler.enqueueSoon(this)
         } catch (_: Exception) {
             // A malformed notification must not crash the listener.
         }
@@ -58,6 +59,7 @@ class NotificationCollector : NotificationListenerService() {
         try {
             if (!shouldCapture(notification)) return
             EventOutbox.enqueue(this, dismissalEvent(notification))
+            EventScheduler.enqueueSoon(this)
         } catch (_: Exception) {
             // Ignore.
         }

@@ -46,7 +46,8 @@ class EventSyncWorker(context: Context, params: WorkerParameters) : Worker(conte
             if (isStopped) return Result.success()
             EventSync.run(applicationContext)
             Result.success()
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            EventUploader.recordFailure(applicationContext, e.message ?: "Upload failed")
             if (runAttemptCount < 5) Result.retry() else Result.failure()
         }
     }
@@ -55,9 +56,10 @@ class EventSyncWorker(context: Context, params: WorkerParameters) : Worker(conte
 object EventScheduler {
     private const val PERIODIC = "familyguard-events-sync"
     private const val NOW = "familyguard-events-sync-now"
+    private const val SOON = "familyguard-events-sync-soon"
 
     fun schedule(context: Context) {
-        val work = PeriodicWorkRequestBuilder<EventSyncWorker>(30, TimeUnit.MINUTES)
+        val work = PeriodicWorkRequestBuilder<EventSyncWorker>(15, TimeUnit.MINUTES)
             .setConstraints(
                 Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
             )
@@ -76,8 +78,23 @@ object EventScheduler {
         WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, work)
     }
 
+    /**
+     * Uploads shortly after something is captured instead of waiting for the next
+     * periodic run. KEEP collapses a burst of notifications into one upload.
+     */
+    fun enqueueSoon(context: Context) {
+        val work = OneTimeWorkRequestBuilder<EventSyncWorker>()
+            .setInitialDelay(45, TimeUnit.SECONDS)
+            .setConstraints(
+                Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+            )
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(SOON, ExistingWorkPolicy.KEEP, work)
+    }
+
     fun cancel(context: Context) {
         WorkManager.getInstance(context).cancelUniqueWork(PERIODIC)
         WorkManager.getInstance(context).cancelUniqueWork(NOW)
+        WorkManager.getInstance(context).cancelUniqueWork(SOON)
     }
 }
