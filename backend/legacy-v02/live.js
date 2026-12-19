@@ -61,7 +61,7 @@ function sameSecret(a, b) {
   return diff === 0;
 }
 
-function statusOf(row, now, paused) {
+export function statusOf(row, now, paused) {
   const lastSeen = Number(row?.last_seen || 0) * 1000;
   if (!lastSeen) return { state: "never", lastSeen: 0, paused: !!paused };
   const age = now - lastSeen;

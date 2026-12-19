@@ -290,6 +290,8 @@ async function isPaused(deviceId, env) {
 /** The categories this build can collect. Anything else is rejected on both sides. */
 export const SUPPORTED_CATEGORIES = ["notifications", "calls", "sms"];
 
+import { storeDeviceInfo } from "./device-info.js";
+
 export async function handleEvents(request, env, url = new URL(request.url)) {
   const path = url.pathname;
   const method = request.method;
@@ -308,6 +310,13 @@ export async function handleEvents(request, env, url = new URL(request.url)) {
     }
     if (!Array.isArray(body.events)) return fail("events must be an array.");
     // The phone states which collectors are on; the dashboard shows that, not a guess.
+    if (body.device && typeof body.device === "object") {
+      try {
+        await storeDeviceInfo(env, device.device_id, body.device);
+      } catch {
+        // A malformed self-report must not reject the events in the same batch.
+      }
+    }
     if (Array.isArray(body.categories)) {
       const reported = body.categories
         .map((value) => String(value || "").toLowerCase())
