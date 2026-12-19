@@ -327,11 +327,16 @@ function route(){
   if(!page){main.innerHTML=emptyState(t('unavailable'),'');return}
   main.innerHTML=skeleton();
   document.title='FamilyGuard — '+t('nav_'+navKey(hash));
-  Promise.resolve(page.render(main)).catch(function(e){
-    if(String(e.message)==='unauthorized')return;
-    main.innerHTML='<div class="card"><h3>'+esc(t('error'))+'</h3><p class="muted small">'+esc(e.message)+'</p>'+
+  function failed(e){
+    if(String(e&&e.message)==='unauthorized')return;
+    main.innerHTML='<div class="card"><h3>'+esc(t('error'))+'</h3><p class="muted small">'+esc((e&&e.message)||String(e))+'</p>'+
       '<button class="btn ghost" onclick="location.reload()">'+esc(t('retry'))+'</button></div>';
-  });
+  }
+  try {
+    Promise.resolve(page.render(main)).catch(failed);
+  } catch (e) {
+    failed(e);
+  }
 }
 
 function boot(){

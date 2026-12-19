@@ -129,11 +129,14 @@ PAGES.devices={render:function(main){
       sec(F.S.lang==='fa'?'مدیریت':'Management')+
       '<div class="card"><div class="row wrap" style="gap:10px">'+
         '<button class="btn" id="syncBtn">'+E(F.S.lang==='fa'?'درخواست همگام‌سازی':'Request synchronization')+'</button>'+
+        (d.device.paused
+          ? '<button class="btn ok" id="pauseBtn">'+E(F.S.lang==='fa'?'ادامه جمع‌آوری':'Resume collection')+'</button>'
+          : '<button class="btn ghost" id="pauseBtn">'+E(F.S.lang==='fa'?'توقف جمع‌آوری':'Pause collection')+'</button>')+
         '<button class="btn ghost" id="reloadBtn">'+E(F.t('refresh'))+'</button>'+
         '<button class="btn danger" id="disconnectBtn">'+E(F.S.lang==='fa'?'قطع اتصال دستگاه':'Disconnect device')+'</button>'+
       '</div><p class="tiny muted" style="margin:12px 0 0">'+E(F.S.lang==='fa'
-        ?'درخواست همگام‌سازی در بررسی بعدی برنامه روی گوشی اجرا می‌شود (حداکثر ۳۰ دقیقه یا با باز کردن برنامه). قطع اتصال، رکورد این دستگاه را روی سرور حذف می‌کند و اشتراک‌گذاری را متوقف می‌کند.'
-        :'A sync request runs at the phone\'s next check, up to 30 minutes, or immediately when the app is opened. Disconnecting deletes this device record on the server and stops sharing.')+'</p></div>';
+        ?'همگام‌سازی در بررسی بعدی برنامه روی گوشی اجرا می‌شود (حداکثر ۳۰ دقیقه یا با باز کردن برنامه). «توقف جمع‌آوری» فقط آپلود تازه را متوقف می‌کند و تاریخچه می‌ماند. «قطع اتصال» رکورد دستگاه را حذف می‌کند و همه رویدادهای ذخیره‌شده آن نیز پاک می‌شوند.'
+        :'A sync request runs at the phone\'s next check, up to 30 minutes, or immediately when the app is opened. Pause stops new uploads and keeps the history. Disconnect removes the device record, and every stored event goes with it.')+'</p></div>';
 
     document.getElementById('reloadBtn').onclick=function(){PAGES.devices.render(main)};
     document.getElementById('syncBtn').onclick=function(){
@@ -143,10 +146,19 @@ PAGES.devices={render:function(main){
         b.disabled=false;
       }).catch(function(e){F.toast(e.message,'bad');b.disabled=false});
     };
+    document.getElementById('pauseBtn').onclick=function(){
+      var b=this;b.disabled=true;
+      F.api('/api/events/pause',{method:'POST',body:{paused:!d.device.paused}}).then(function(){
+        F.toast(d.device.paused?(F.S.lang==='fa'?'جمع‌آوری ادامه یافت.':'Collection resumed.'):(F.S.lang==='fa'?'جمع‌آوری متوقف شد.':'Collection paused.'),'ok');
+        PAGES.devices.render(main);
+      }).catch(function(e){F.toast(e.message,'bad');b.disabled=false});
+    };
     document.getElementById('disconnectBtn').onclick=function(){
-      F.confirmDialog(F.S.lang==='fa'?'قطع اتصال این دستگاه؟':'Disconnect this device?',
-        F.S.lang==='fa'?'رکورد دستگاه و توکن والد حذف می‌شود. برای اتصال دوباره باید از گوشی کد بگیرید.':'The device record and this dashboard token are removed. You will need a new code from the phone to pair again.',
-        F.S.lang==='fa'?'قطع اتصال':'Disconnect',true).then(function(ok){
+      F.confirmDialog(F.S.lang==='fa'?'قطع اتصال و حذف تاریخچه؟':'Disconnect and delete the history?',
+        F.S.lang==='fa'
+          ?'این کار اتصال را قطع می‌کند و همه رویدادهای ذخیره‌شده این دستگاه را برای همیشه حذف می‌کند. اگر فقط می‌خواهید آپلود متوقف شود، «توقف جمع‌آوری» را بزنید. برای اتصال دوباره باید از گوشی کد بگیرید.'
+          :'This removes the pairing and permanently deletes every stored event for this device. If you only want to stop new uploads, use Pause collection instead. Pairing again needs a new code from the phone.',
+        F.S.lang==='fa'?'قطع اتصال و حذف':'Disconnect and delete',true).then(function(ok){
         if(!ok)return;
         fetch('/api/pair',{method:'DELETE',headers:{Authorization:'Bearer '+F.token()}}).then(function(r){
           if(r.ok){F.setToken('');F.renderPairing()}

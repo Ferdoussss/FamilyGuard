@@ -519,3 +519,36 @@ test("one family sees nothing of another family's dashboard", async () => {
   const anonymous = await dash(get("/api/overview", ""), env);
   assert.equal(anonymous.status, 401);
 });
+
+test("the event filter accepts login=1 and rejects type=login", async () => {
+  const env = freshEnv();
+  const a = seedDevice(env, { lastSeen: now() });
+
+  const wrong = await handleEvents(
+    get("/api/events?type=login", a.parentToken), env,
+    new URL("https://x/api/events?type=login"),
+  );
+  assert.equal(wrong.status, 400, "an unknown event type must not be treated as a filter");
+
+  const right = await handleEvents(
+    get("/api/events?login=1", a.parentToken), env,
+    new URL("https://x/api/events?login=1"),
+  );
+  assert.equal(right.status, 200);
+  const data = await right.json();
+  assert.equal(data.ok, true);
+  assert.ok(Array.isArray(data.events));
+});
+
+test("an upload counts as contact even without an app version", async () => {
+  const env = freshEnv();
+  const a = seedDevice(env, { lastSeen: null });
+  const response = await handleEvents(
+    post("/api/events", { events: [], categories: [] }, a.deviceToken),
+    env,
+    new URL("https://x/api/events"),
+  );
+  assert.equal(response.status, 200);
+  const row = env.raw.prepare("SELECT last_seen FROM devices WHERE device_id = ?").get(a.deviceId);
+  assert.ok(row.last_seen > 0, "the device that just uploaded is not 'never contacted'");
+});

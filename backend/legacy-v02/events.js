@@ -405,11 +405,10 @@ export async function handleEvents(request, env, url = new URL(request.url)) {
         .bind(device.device_id, nowMs - RETENTION_DAYS * 86400000)
         .run();
     }
-    if (body.appVersion && typeof body.appVersion === "string") {
-      await env.DB.prepare("UPDATE devices SET last_seen = ? WHERE device_id = ?")
-        .bind(nowSec, device.device_id)
-        .run();
-    }
+    // Any authenticated upload means the phone reached us, so it counts as contact.
+    await env.DB.prepare("UPDATE devices SET last_seen = ? WHERE device_id = ?")
+      .bind(nowSec, device.device_id)
+      .run();
     return json({ ok: true, accepted: inserts.length + handled, rejected, paused: false });
   }
 

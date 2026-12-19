@@ -45,19 +45,20 @@ PAGES.location={render:function(main){
 /* ------------------------------------------------------------------ activity */
 PAGES.activity={render:function(main){
   var F=P();
-  var type='', q='', offset=0, limit=50, total=0;
-  var TABS=[['','all'],['notification','notifications'],['sms','SMS'],['call','calls'],['login','login alerts']];
+  var filter='', q='', offset=0, limit=50, total=0;
+  // Query fragments, not raw types: the API filters login alerts with login=1.
+  var TABS=[['','all'],['type=notification','notifications'],['type=sms','SMS'],['type=call','calls'],['login=1','login alerts']];
   function load(){
     main.innerHTML=F.skeleton();
-    var qs='?limit='+limit+'&offset='+offset+(type?'&type='+encodeURIComponent(type):'')+(q?'&q='+encodeURIComponent(q):'');
+    var qs='?limit='+limit+'&offset='+offset+(filter?'&'+filter:'')+(q?'&q='+encodeURIComponent(q):'');
     return F.api('/api/events'+qs).then(function(d){
       total=Number(d.total)||0;
       var evs=d.events||[];
       main.innerHTML=
         '<div class="row wrap" style="justify-content:space-between;margin-bottom:12px">'+
           '<div class="tabs" id="tabs">'+TABS.map(function(tb){
-            return '<button class="tab '+(tb[0]===type?'on':'')+'" data-t="'+tb[0]+'">'+E(tb[1]==='all'?F.t('all'):tb[1])+'</button>'}).join('')+'</div>'+
-          '<div class="row"><input class="input" id="q" placeholder="'+E(F.t('search_ph'))+'" style="max-width:260px" value="'+E(q)+'">'+
+            return '<button class="tab '+(tb[0]===filter?'on':'')+'" data-f="'+E(tb[0])+'">'+E(tb[1]==='all'?F.t('all'):tb[1])+'</button>'}).join('')+'</div>'+
+          '<div class="row"><input class="input" id="q" maxlength="120" placeholder="'+E(F.t('search_ph'))+'" style="max-width:260px" value="'+E(q)+'">'+
           '<button class="btn ghost sm" id="goBtn">'+E(F.t('search'))+'</button></div>'+
         '</div>'+
         (evs.length?('<div class="card" style="padding:6px 18px"><div class="list">'+evs.map(function(e){
@@ -79,7 +80,7 @@ PAGES.activity={render:function(main){
           :'Message text is stored only for categories switched on at the phone. One-time codes are replaced before storage.')+'</div>';
 
       document.getElementById('tabs').onclick=function(e){
-        var b=e.target.closest('[data-t]');if(!b)return;type=b.getAttribute('data-t');offset=0;load();
+        var b=e.target.closest('[data-f]');if(!b)return;filter=b.getAttribute('data-f');offset=0;load();
       };
       document.getElementById('goBtn').onclick=function(){q=document.getElementById('q').value.trim();offset=0;load()};
       document.getElementById('q').addEventListener('keydown',function(e){if(e.key==='Enter'){q=this.value.trim();offset=0;load()}});
@@ -90,6 +91,12 @@ PAGES.activity={render:function(main){
           var d=el.querySelector('[data-details]');if(d)d.hidden=!d.hidden;
         };
       });
+    }).catch(function(err){
+      if(String(err.message)==='unauthorized')return;
+      main.innerHTML='<div class="card"><h3>'+E(F.S.lang==='fa'?'این فهرست بارگذاری نشد':'This list did not load')+'</h3>'+
+        '<p class="muted small">'+E(err.message)+'</p>'+
+        '<button class="btn ghost sm" id="retry">'+E(F.t('retry'))+'</button></div>';
+      document.getElementById('retry').onclick=load;
     });
   }
   return load();
