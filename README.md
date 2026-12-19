@@ -29,6 +29,18 @@ A transparent, consent-based Android app-usage reporting and parental-controls p
 - Device activity view with tabs for notifications, chat apps, SMS, calls, sign-in alerts and items deleted on the phone, plus search, paging, CSV export and a pause switch.
 - Stage 2 backend supports geofence and alert data structures, but location collection is not enabled in the Android app.
 
+## How quickly data reaches the dashboard
+
+A captured notification is uploaded about two seconds after it arrives, debounced so a
+burst leaves as one request. While the app process is alive it also runs a 30-second
+heartbeat that flushes the queue, refreshes the parent's settings, and updates the status
+notification; the call log, SMS store and usage report keep slower cadences (2 and 10
+minutes) because they are provider reads, not uploads.
+
+Nothing is dropped when the phone is offline. Rows stay in a local SQLite outbox and
+WorkManager retries them with a network constraint, including after a reboot. The 30-second
+loop is what makes the dashboard current; WorkManager is the backstop.
+
 ## Important limitations
 
 - Saved screen-time, app and website rules are configuration only. Android-side enforcement/blocking is NOT implemented.

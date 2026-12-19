@@ -49,6 +49,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SyncLoop.start(this)
 
         if (AppLock.isLocked(this)) {
             showLockScreen()
@@ -629,9 +630,13 @@ class MainActivity : Activity() {
             else "Android notification access: NOT granted (needed to read notifications)"
         )
         text.append("\n\n")
+        val online = SyncLoop.online(this)
         text.append(
-            if (queued == 0) "Nothing waiting to upload."
-            else "$queued item(s) waiting on this phone. They upload when a network is available."
+            when {
+                queued == 0 -> "Nothing waiting to upload."
+                online -> "$queued item(s) queued. Uploading every 30 seconds; a new item goes within a few seconds."
+                else -> "$queued item(s) waiting. No network right now; they upload as soon as one is available."
+            }
         )
         text.append("\n")
         text.append(EventUploader.lastStatus(this))

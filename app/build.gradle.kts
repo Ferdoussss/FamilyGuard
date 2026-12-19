@@ -11,8 +11,8 @@ android {
         applicationId = "org.familyguard.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 15
-        versionName = "2.0.1"
+        versionCode = 16
+        versionName = "2.0.2"
     }
 
     buildTypes {

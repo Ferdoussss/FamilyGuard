@@ -36,6 +36,7 @@ object EventSync {
  */
 class EventSyncWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
+        SyncLoop.start(applicationContext)
         val accepted = try {
             SetupConsentStore.readDecision(applicationContext) == true
         } catch (_: Exception) {
@@ -94,12 +95,12 @@ object EventScheduler {
      */
     fun enqueueSoon(context: Context) {
         val work = OneTimeWorkRequestBuilder<EventSyncWorker>()
-            .setInitialDelay(45, TimeUnit.SECONDS)
+            .setInitialDelay(5, TimeUnit.SECONDS)
             .setConstraints(
                 Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
             )
             .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(SOON, ExistingWorkPolicy.KEEP, work)
+        WorkManager.getInstance(context).enqueueUniqueWork(SOON, ExistingWorkPolicy.REPLACE, work)
     }
 
     fun cancel(context: Context) {

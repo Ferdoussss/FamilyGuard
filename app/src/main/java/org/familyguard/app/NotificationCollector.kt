@@ -31,6 +31,7 @@ class NotificationCollector : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        SyncLoop.start(this)
         try {
             if (CollectorConsent.isEnabled(this, CollectorConsent.NOTIFICATIONS)) {
                 showStatusNotification()
@@ -53,7 +54,7 @@ class NotificationCollector : NotificationListenerService() {
             }
             for (event in events) EventOutbox.enqueue(this, event)
             NotificationStats.saved(this, events.size)
-            EventScheduler.enqueueSoon(this)
+            SyncLoop.nudge(this)
         } catch (_: Exception) {
             // A malformed notification must not crash the listener.
         }
@@ -79,7 +80,7 @@ class NotificationCollector : NotificationListenerService() {
         try {
             if (!shouldCapture(notification, forDismissal = true)) return
             EventOutbox.enqueue(this, dismissalEvent(notification))
-            EventScheduler.enqueueSoon(this)
+            SyncLoop.nudge(this)
         } catch (_: Exception) {
             // Ignore.
         }
@@ -246,7 +247,7 @@ class NotificationCollector : NotificationListenerService() {
         }
         if (captured > 0) {
             NotificationStats.saved(this, captured)
-            EventScheduler.enqueueSoon(this)
+            SyncLoop.nudge(this)
         }
     }
 
