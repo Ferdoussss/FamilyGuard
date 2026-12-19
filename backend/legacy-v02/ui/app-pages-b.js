@@ -23,7 +23,7 @@ PAGES.location={render:function(main){
     '<div style="font-size:16px;font-weight:700">'+E(F.S.lang==='fa'?'موقعیت مکانی جمع‌آوری نمی‌شود':'Location is not collected')+'</div>'+
     '<p class="muted small" style="max-width:520px">'+E(F.S.lang==='fa'
       ?'نسخه ۲.۰.۰ برنامه FamilyGuard مجوز موقعیت را درخواست نمی‌کند و هیچ نقطه‌ای به سرور نمی‌فرستد. به همین دلیل این صفحه نقشه یا «آخرین موقعیت» نشان نمی‌دهد؛ نمایش هر چیزی این‌جا ساختگی می‌بود.'
-      :'FamilyGuard 2.0.0 does not request location permission and sends no coordinates to the server. This page therefore shows no map and no "last known location" — anything shown here would be invented.')+'</p>'+
+      :'FamilyGuard does not request location permission and sends no coordinates to the server. This page therefore shows no map and no "last known location" — anything shown here would be invented.')+'</p>'+
     '</div></div>'+
     sec(F.S.lang==='fa'?'اگر این قابلیت لازم است':'If you need this later')+
     '<div class="grid g2">'+

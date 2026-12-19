@@ -255,7 +255,7 @@ PAGES.categories={render:function(main){
     {id:'screen-time',title:'Screen-time reports',note:F.S.lang==='fa'?'از گزارش دوره‌ای گوشی خوانده می‌شود.':'Collected from the periodic usage report.'},
     {id:'app-usage',title:'App usage',note:F.S.lang==='fa'?'همراه همان گزارش.':'Collected with the same report.'},
     {id:'device-health',title:'Device health',note:F.S.lang==='fa'?'مدل، نسخه اندروید، باتری و شبکه — اگر برنامه گزارش کند.':'Model, Android version, battery and network, when the app reports them.'},
-    {id:'location',title:'Location sharing',note:F.S.lang==='fa'?'نسخه ۲.۰.۰ موقعیت را جمع نمی‌کند.':'The 2.0.0 app does not collect location.'}
+    {id:'location',title:'Location sharing',note:F.S.lang==='fa'?'برنامه موقعیت را جمع نمی‌کند.':'The app does not collect location.'}
   ];
   return Promise.all([F.api('/api/config/requests'),F.api('/api/audit?limit=25')]).then(function(res){
     var d=res[0], audit=res[1].entries||[];
