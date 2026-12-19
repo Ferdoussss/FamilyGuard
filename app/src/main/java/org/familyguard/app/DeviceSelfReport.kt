@@ -19,7 +19,7 @@ object DeviceSelfReport {
         val report = JSONObject()
             .put("model", "${Build.MANUFACTURER} ${Build.MODEL}".trim())
             .put("android", Build.VERSION.RELEASE ?: "")
-            .put("appVersion", BuildConfig.VERSION_NAME)
+            .put("appVersion", appVersion(context))
 
         battery(context)?.let { (level, charging) ->
             report.put("battery", level)
@@ -27,6 +27,12 @@ object DeviceSelfReport {
         }
         network(context)?.let { report.put("network", it) }
         return report
+    }
+
+    private fun appVersion(context: Context): String = try {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
+    } catch (_: Exception) {
+        ""
     }
 
     private fun battery(context: Context): Pair<Int, Boolean>? {

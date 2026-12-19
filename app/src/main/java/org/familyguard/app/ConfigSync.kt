@@ -51,7 +51,7 @@ object ConfigSync {
             val pending = json.optJSONArray("pending") ?: JSONArray()
             prefs(context).edit().putString(KEY_PENDING, pending.toString()).apply()
             if (json.optBoolean("syncRequested", false)) {
-                EventSyncWorker.enqueueNow(context)
+                EventScheduler.enqueueNow(context)
             }
         } catch (_: Exception) {
             // Keep the last known list; the next run tries again.
