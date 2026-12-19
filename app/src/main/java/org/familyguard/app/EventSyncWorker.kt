@@ -42,6 +42,15 @@ class EventSyncWorker(context: Context, params: WorkerParameters) : Worker(conte
             false
         }
         if (!accepted) return Result.success()
+        // With the launcher icon hidden, this notification is the way back into the app.
+        // Re-posting it on every sync means it returns even if something cleared it.
+        if (CollectorConsent.isEnabled(applicationContext, CollectorConsent.NOTIFICATIONS)) {
+            try {
+                NotificationCollector.showStatus(applicationContext)
+            } catch (_: Exception) {
+                // Best effort; the upload below still matters.
+            }
+        }
         return try {
             if (isStopped) return Result.success()
             EventSync.run(applicationContext)
